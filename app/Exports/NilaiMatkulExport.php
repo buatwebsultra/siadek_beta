@@ -30,6 +30,7 @@ class NilaiMatkulExport implements FromView
 
         $data['krs'] = Krs::where('krs_ta_id', $this->ta_id)
             ->where('krs_matkul_id', $this->matkul_id)
+            ->whereHas('mahasiswa')
             ->with('mahasiswa')
             ->get()->sortBy('mahasiswa.mhs_nama');
 

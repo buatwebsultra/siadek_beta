@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
+use App\Models\TahunAjar;
 use App\Models\Waktu;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +33,14 @@ class WaktuController extends Controller
             'wk_tgl_end' => $request->wk_tgl_end,
             'wk_jam_end' => $request->wk_jam_end,
         ]);
+        $ta = TahunAjar::find($request->wk_ta_id);
+        $taKode = $ta ? $ta->ta_kode : $request->wk_ta_id;
+        AuditLogHelper::log(
+            'PENGATURAN_AKADEMIK',
+            'BUKA_JADWAL_PENILAIAN',
+            "Jadwal Penilaian TA {$taKode}",
+            "Membuka jadwal penilaian TA {$taKode} dengan batas waktu: {$request->wk_tgl_end} {$request->wk_jam_end}."
+        );
         return redirect()->back()->with('success', 'Waktu penilaian ditambahkan');
     }
 
@@ -69,12 +79,25 @@ class WaktuController extends Controller
         $wk->wk_status = $status;
         $wk->save();
 
+        AuditLogHelper::log(
+            'PENGATURAN_AKADEMIK',
+            'UBAH_JADWAL_PENILAIAN',
+            'Jadwal Penilaian',
+            "Mengubah batas waktu jadwal penilaian menjadi: {$request->wk_tgl_end} {$request->wk_jam_end} (Status: " . ($status == 1 ? 'Aktif' : 'Berakhir') . ').'
+        );
+
         return redirect()->back()->with('success', 'Perubahan tersimpan');
     }
 
     public function delete(Request $request)
     {
        Waktu::find($request->id)->delete();
+       AuditLogHelper::log(
+           'PENGATURAN_AKADEMIK',
+           'HAPUS_JADWAL_PENILAIAN',
+           'Jadwal Penilaian',
+           'Menghapus jadwal batas waktu penilaian.'
+       );
        session()->flash('success', 'Jadwal berhasil dihapus');
        return response()->json([
             'status' => true,

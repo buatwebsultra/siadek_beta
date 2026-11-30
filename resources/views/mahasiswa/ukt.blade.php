@@ -31,6 +31,45 @@
         <!-- Page-header end -->
 
         <div class="page-body">
+            @if (isset($taAktif) && $taAktif && $taAktif->ta_status == 1 && isset($uktTaAktif) && $uktTaAktif && $uktTaAktif->byr_status == 1 && ($totSksTaAktif ?? 0) <= 0)
+                <div class="row">
+                    <div class="col-sm-12">
+                        <div class="alert alert-success icons-alert m-b-15" style="border-left: 5px solid #2ed8b6;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-verification-check"></i> Pembayaran SPP/UKT TA {{ $taAktif->ta_kode }} Sudah Valid!</strong>
+                            </p>
+                            <p class="m-b-10">
+                                Bukti pembayaran Anda pada Tahun Ajaran <strong>{{ $taAktif->ta_kode }}</strong> telah divalidasi, namun Anda <strong>belum mengisi Kartu Rencana Studi (KRS)</strong>.
+                            </p>
+                            <a href="{{ route('student.krs') }}" class="btn btn-sm btn-success btn-square">
+                                <i class="icofont icofont-hat-alt"></i> Lanjut Isi KRS Sekarang
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if (!empty($rejectedUkts) && $rejectedUkts->count() > 0)
+                <div class="row">
+                    <div class="col-sm-12">
+                        @foreach ($rejectedUkts as $rUkt)
+                            <div class="alert alert-danger icons-alert m-b-15" style="border-left: 5px solid #eb3422;">
+                                <p class="m-b-5">
+                                    <strong><i class="icofont icofont-warning-alt"></i> Bukti Pembayaran UKT Semester {{ $rUkt->byr_semester }} (TA {{ $rUkt->byr_ta }}) Ditolak!</strong>
+                                </p>
+                                <p class="m-b-10">
+                                    <strong>Catatan Verifikator:</strong>
+                                    <span>{{ (!empty($rUkt->byr_ket) && $rUkt->byr_ket !== '-') ? $rUkt->byr_ket : 'Bukti pembayaran tidak valid. Silakan unggah ulang bukti pembayaran yang benar.' }}</span>
+                                </p>
+                                <button type="button" onclick="initReupload({{ $rUkt->byr_id }})" class="btn btn-sm btn-danger btn-square">
+                                    <i class="icofont icofont-upload-alt"></i> Unggah Ulang Bukti Semester {{ $rUkt->byr_semester }}
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             <div class="row">
                 <div class="col-sm-12">
                     <div class="card border-left-1">
@@ -85,6 +124,7 @@
                 <form id="form-ukt" action="#" method="POST" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="mhs_id" id="mhs_id">
+                    <input type="hidden" name="byr_id" id="byr_id_reupload">
                     <div class="modal-header">
                         <h5 class="modal-title"><i class="icofont icofont-ui-add"></i> <span
                                 class="modal_title">Tambah</span> Data Pembayaran</h5>
@@ -94,6 +134,12 @@
                     </div>
                     <div class="modal-body" style="">
                         <div class="row">
+                            <div class="col-md-12" id="box_catatan_penolakan" style="display: none;">
+                                <div class="alert alert-danger m-b-15" style="padding: 10px 12px; font-size: 9.5pt;">
+                                    <strong><i class="icofont icofont-warning-alt"></i> Catatan Penolakan Sebelumnya:</strong><br>
+                                    <span id="text_catatan_penolakan">-</span>
+                                </div>
+                            </div>
                             <div class="col-md-12">
                                 <div class="form-group">
                                     <label for="" class="req">Tahun Ajaran / Semester</label>
@@ -339,8 +385,41 @@
 
         function initAdd() {
             $('#form-ukt').trigger('reset');
+            $('#byr_id_reupload').val('');
+            $('#box_catatan_penolakan').hide();
+            $('#byr_ta').prop('disabled', false);
+            $('#byr_bank').val('').trigger('change');
+            $('.modal_title').html('Tambah');
             $('#form-ukt').attr('action', "{{ route('student.ukt.store') }}");
             $('#modal_add').modal('show');
+        }
+
+        async function initReupload(id) {
+            let res = await sendAjax("{{ route('data.pembayaran.detail') }}/" + id, {}, 'GET');
+            if (res.status) {
+                let d = res.data;
+                $('#form-ukt').trigger('reset');
+                $('#byr_id_reupload').val(d.byr_id);
+                $('#byr_ta').val(d.byr_ta + '-' + d.byr_semester);
+                $('#byr_bank').val(d.byr_bank).trigger('change');
+                $('#byr_rek_tuj').val(d.byr_rek_tuj);
+                $('#byr_tgl_bayar').val(d.byr_tgl_bayar);
+                $('#byr_jml_bayar').val(d.byr_jml_bayar);
+
+                if (d.byr_ket && d.byr_ket !== '-') {
+                    $('#text_catatan_penolakan').text(d.byr_ket);
+                    $('#box_catatan_penolakan').show();
+                } else {
+                    $('#text_catatan_penolakan').text('Bukti pembayaran tidak valid. Silakan unggah ulang bukti yang benar.');
+                    $('#box_catatan_penolakan').show();
+                }
+
+                $('.modal_title').html('Unggah Ulang');
+                $('#form-ukt').attr('action', "{{ route('student.ukt.store') }}");
+                $('#modal_add').modal('show');
+            } else {
+                alertError(res.msg);
+            }
         }
 
         function deleteUkt(id) {
@@ -379,7 +458,7 @@
             $('#obj_file').attr('data', globalAppUrl + data.byr_bukti);
             $('#emb_file').attr('src', globalAppUrl + data.byr_bukti);
             $('#show_upload_at').html(data.upload_at);
-            $('#ket_ukt').html(data.byr_ket);
+            $('#ket_ukt').val(data.byr_ket || '-');
             $('#modal_bukti').modal('show');
         }
     </script>

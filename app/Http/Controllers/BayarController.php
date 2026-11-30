@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
 use App\Models\Bayar;
 use App\Models\Mahasiswa;
 use Illuminate\Http\Request;
@@ -73,10 +74,17 @@ class BayarController extends Controller
                     $row->mahasiswa->mhs_nama;
             })
             ->addColumn('status', function ($row) {
-                return $row->getStatusHtml();
+                $html = $row->getStatusHtml();
+                if ($row->byr_status == 2 && !empty($row->byr_ket) && $row->byr_ket !== '-') {
+                    $html .= '<div class="m-t-5 text-danger" style="font-size: 8.5pt; white-space: normal; max-width: 240px; margin-left: auto; margin-right: auto;">'
+                        . '<strong><i class="icofont icofont-info-circle"></i> Catatan:</strong> '
+                        . e($row->byr_ket)
+                        . '</div>';
+                }
+                return $html;
             })
             ->addColumn('upload_at', function ($row) {
-                return $row->created_at->format('Y-m-d H:i:s');
+                return $row->created_at ? $row->created_at->format('Y-m-d H:i:s') : '-';
             })
             ->addColumn('menu', function ($row) use ($guard, $level) {
                 $raw = '';
@@ -88,6 +96,14 @@ class BayarController extends Controller
                         $row->byr_id .
                         ')" class="btn btn-sm btn-success btn-outline-success"><i class="icofont icofont-check-circled"></i>Validasi</button>';
                 } else {
+                    $reuploadBtn = '';
+                    if ($row->byr_status == 2) {
+                        $reuploadBtn =
+                            '<a class="dropdown-item pointer text-primary" onclick="initReupload(' .
+                            $row->byr_id .
+                            ')"><i class="icofont icofont-upload-alt text-primary"></i>Unggah Ulang Bukti</a>';
+                    }
+
                     $hps =
                         '<a class="dropdown-item pointer" onclick="initDelete(`deleteUkt`, ' .
                         $row->byr_id .
@@ -103,8 +119,9 @@ class BayarController extends Controller
                             <div class="dropdown-menu dropdown-menu-right">
                                 <a class="dropdown-item pointer" onclick="initBukti(`' .
                         $row->byr_id .
-                        '`)"><i class="icofont icofont-info-circle"></i>Lihat Bukti</a>
-                                <div role="separator" class="dropdown-divider"></div>' .
+                        '`)"><i class="icofont icofont-info-circle"></i>Lihat Bukti</a>' .
+                        $reuploadBtn .
+                        '<div role="separator" class="dropdown-divider"></div>' .
                         $hps .
                         '</div>';
                 }
@@ -164,28 +181,51 @@ class BayarController extends Controller
         if ($validator->fails()) {
             return redirect()
                 ->back()
-                ->with('error', 'File tidak valid');
+                ->with('error', 'File tidak valid (Format harus JPG, PNG, atau PDF maksimal 2 MB)');
         } else {
             $mhs = Auth::user();
             $TASMT = explode('-', $request->byr_ta);
-            $cek = Bayar::where('byr_mhs_id', $mhs->mhs_id)
-                ->where('byr_semester', $TASMT[1])
-                ->count();
+            $existing = null;
 
-            if ($cek > 0) {
-                return redirect()
-                    ->back()
-                    ->with(
-                        'error',
-                        'Bukti pembayaran semester ' . $TASMT[1] . ' sudah ada'
-                    );
+            if ($request->filled('byr_id')) {
+                $existing = Bayar::where('byr_id', $request->byr_id)
+                    ->where('byr_mhs_id', $mhs->mhs_id)
+                    ->first();
+            }
+
+            if (!$existing && isset($TASMT[1])) {
+                $existing = Bayar::where('byr_mhs_id', $mhs->mhs_id)
+                    ->where('byr_semester', $TASMT[1])
+                    ->first();
+            }
+
+            if ($existing) {
+                if ($existing->byr_status == 1) {
+                    return redirect()
+                        ->back()
+                        ->with(
+                            'error',
+                            'Bukti pembayaran semester ' . $existing->byr_semester . ' sudah diverifikasi dan tidak dapat diubah.'
+                        );
+                }
+
+                if ($existing->byr_status == 0 && !$request->filled('byr_id')) {
+                    return redirect()
+                        ->back()
+                        ->with(
+                            'error',
+                            'Bukti pembayaran semester ' . $existing->byr_semester . ' sudah ada dan sedang dalam proses verifikasi.'
+                        );
+                }
             }
 
             $file = $request->file('file_ukt');
             $ext = $file->getClientOriginalExtension();
             $lokasi = 'komponen/assets/images/ukt/';
+            $taCode = $TASMT[0] ?? ($existing ? $existing->byr_ta : '');
+            $smtCode = $TASMT[1] ?? ($existing ? $existing->byr_semester : '');
             $newName =
-                'ukt_' . $mhs->mhs_nim . '_' . $request->byr_ta . '_' . time();
+                'ukt_' . $mhs->mhs_nim . '_' . $taCode . '-' . $smtCode . '_' . time();
 
             if (in_array(strtolower($ext), ['jpg', 'jpeg', 'png'])) {
                 $newName = $newName . '.jpg';
@@ -198,43 +238,102 @@ class BayarController extends Controller
                     })
                     ->save($lokasi . $newName);
             } else {
-                $newName = $newName . $ext;
+                $newName = $newName . '.' . $ext;
                 $file->move($lokasi, $newName);
             }
 
-            $mhs = Auth::user();
-
             $angka = preg_replace("/[^0-9,]/", "", $request->byr_jml_bayar);
             $angka = str_replace(",", ".", $angka);
-            Bayar::create([
-                'byr_mhs_id' => $mhs->mhs_id,
-                'byr_type' => 'ukt',
-                'byr_semester' => $TASMT[1],
-                'byr_ta' => $TASMT[0],
-                'byr_nama' => $request->byr_nama,
-                'byr_bank' => $request->byr_bank,
-                'byr_rek_tuj' => $request->byr_rek_tuj,
-                'byr_tgl_bayar' => $request->byr_tgl_bayar,
-                'byr_jml_bayar' => $angka,
-                'byr_status' => 0,
-                'byr_bukti' => $lokasi . $newName,
-            ]);
+
+            if ($existing) {
+                if (!empty($existing->byr_bukti) && file_exists($existing->byr_bukti)) {
+                    @unlink($existing->byr_bukti);
+                }
+                $existing->update([
+                    'byr_semester' => $smtCode,
+                    'byr_ta' => $taCode,
+                    'byr_nama' => $request->byr_nama,
+                    'byr_bank' => $request->byr_bank,
+                    'byr_rek_tuj' => $request->byr_rek_tuj,
+                    'byr_tgl_bayar' => $request->byr_tgl_bayar,
+                    'byr_jml_bayar' => $angka,
+                    'byr_status' => 0,
+                    'byr_bukti' => $lokasi . $newName,
+                    'created_at' => now(),
+                ]);
+                $pesanSukses = 'Bukti pembayaran semester ' . $smtCode . ' berhasil diunggah ulang dan sedang diproses verifikasi.';
+                AuditLogHelper::log(
+                    'KEUANGAN_UKT',
+                    'REUPLOAD_BUKTI_UKT',
+                    "Mahasiswa: {$mhs->mhs_nim} - {$mhs->mhs_nama}",
+                    "Mengunggah ulang bukti pembayaran UKT Semester {$smtCode} (TA {$taCode}) sebesar Rp " . number_format((float) $angka, 0, ',', '.') . " ({$request->byr_bank})."
+                );
+            } else {
+                Bayar::create([
+                    'byr_mhs_id' => $mhs->mhs_id,
+                    'byr_type' => 'ukt',
+                    'byr_semester' => $smtCode,
+                    'byr_ta' => $taCode,
+                    'byr_nama' => $request->byr_nama,
+                    'byr_bank' => $request->byr_bank,
+                    'byr_rek_tuj' => $request->byr_rek_tuj,
+                    'byr_tgl_bayar' => $request->byr_tgl_bayar,
+                    'byr_jml_bayar' => $angka,
+                    'byr_status' => 0,
+                    'byr_bukti' => $lokasi . $newName,
+                ]);
+                $pesanSukses = 'Bukti pembayaran berhasil ditambahkan';
+                AuditLogHelper::log(
+                    'KEUANGAN_UKT',
+                    'UPLOAD_BUKTI_UKT',
+                    "Mahasiswa: {$mhs->mhs_nim} - {$mhs->mhs_nama}",
+                    "Mengunggah bukti pembayaran UKT Semester {$smtCode} (TA {$taCode}) sebesar Rp " . number_format((float) $angka, 0, ',', '.') . " ({$request->byr_bank})."
+                );
+            }
+
             //UPDATE STATUS MAHASISWA (Aktif)
             Mahasiswa::where('mhs_id', $mhs->mhs_id)->update(['mhs_status' => 1]);
 
             return redirect()
                 ->back()
-                ->with('success', 'Bukti pembayaran berhasil ditambahkan');
+                ->with('success', $pesanSukses);
         }
     }
 
     public function delete(Request $request)
     {
         $bayar = Bayar::find($request->byr_id);
+        if (!$bayar) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Data pembayaran tidak ditemukan',
+            ]);
+        }
+        $guard = Auth::getDefaultDriver();
+        if ($guard == 'student' && $bayar->byr_mhs_id != Auth::id()) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Akses dibatasi!',
+            ]);
+        }
+        if ($bayar->byr_status == 1) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Bukti pembayaran yang sudah divalidasi tidak dapat dihapus!',
+            ]);
+        }
         if (file_exists($bayar->byr_bukti)) {
             @unlink($bayar->byr_bukti);
         }
+        $smtDel = $bayar->byr_semester;
+        $taDel = $bayar->byr_ta;
         $bayar->delete();
+        AuditLogHelper::log(
+            'KEUANGAN_UKT',
+            'HAPUS_BUKTI_UKT',
+            'Bukti UKT Semester ' . $smtDel . ' (TA ' . $taDel . ')',
+            'Menghapus bukti pembayaran UKT Semester ' . $smtDel . ' (TA ' . $taDel . ').'
+        );
         return response()->json([
             'status' => true,
             'msg' => 'Bukti pembayaran berhasil dihapus',
@@ -244,10 +343,32 @@ class BayarController extends Controller
     public function validasi(Request $request)
     {
         try {
+            $ket = trim((string) ($request->byr_ket ?? ''));
+            if ($request->byr_status == 2 && ($ket === '' || $ket === '-')) {
+                return response()->json([
+                    'status' => false,
+                    'msg' => 'Mohon isi Keterangan / Alasan Penolakan terlebih dahulu agar mahasiswa mengetahui penyebab bukti pembayaran ditolak.',
+                ]);
+            }
+
+            $bayarData = Bayar::with('mahasiswa')->where('byr_id', $request->byr_id)->first();
             Bayar::where('byr_id', $request->byr_id)->update([
                 'byr_status' => $request->byr_status,
-                'byr_ket' => @$request->byr_ket ?? '-',
+                'byr_ket' => $ket !== '' ? $ket : '-',
             ]);
+
+            if ($bayarData) {
+                $mhsLabel = $bayarData->mahasiswa ? "{$bayarData->mahasiswa->mhs_nim} - {$bayarData->mahasiswa->mhs_nama}" : "ID {$bayarData->byr_mhs_id}";
+                $aksiKode = ($request->byr_status == 1) ? 'VALIDASI_UKT' : 'TOLAK_UKT';
+                $statusTeks = ($request->byr_status == 1) ? 'DIVERIFIKASI (Valid)' : 'DITOLAK (Tidak Valid)';
+                AuditLogHelper::log(
+                    'KEUANGAN_UKT',
+                    $aksiKode,
+                    "Mahasiswa: {$mhsLabel}",
+                    "Mengubah status UKT Semester {$bayarData->byr_semester} (TA {$bayarData->byr_ta}) menjadi {$statusTeks}. Catatan: " . ($ket !== '' ? $ket : '-')
+                );
+            }
+
             return response()->json([
                 'status' => true,
                 'msg' => 'Tindakan berhasil disimpan',

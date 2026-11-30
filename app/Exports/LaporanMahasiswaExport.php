@@ -20,7 +20,9 @@ class LaporanMahasiswaExport implements FromView
     {
         $ta = TahunAjar::find($this->ta_id);
 
-        $krss = Krs::select('*')->where('krs_ta_id', $this->ta_id);
+        $krss = Krs::select('*')
+            ->where('krs_ta_id', $this->ta_id)
+            ->whereHas('mahasiswa');
 
         if ($this->jur_id != 'all') {
             $krss = $krss->whereHas('mahasiswa', function ($qr) {

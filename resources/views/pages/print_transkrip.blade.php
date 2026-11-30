@@ -144,7 +144,7 @@
             @endforeach
         </tbody>
         @php
-            $ipk = $total_bobot / $total_sks;
+            $ipk = $total_sks > 0 ? $total_bobot / $total_sks : 0;
         @endphp
         <tfoot style="background-color: #f1f1f1">
             <tr>

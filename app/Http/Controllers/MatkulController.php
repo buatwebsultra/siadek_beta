@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
 use App\Models\Dosen;
 use App\Models\Matkul;
 use Illuminate\Http\Request;
@@ -56,6 +57,7 @@ class MatkulController extends Controller
         $data['msiswa'] = $data['matkul']
             ->krs()
             ->where('krs_ta_id', $request->krs_ta_id)
+            ->whereHas('mahasiswa')
             ->get();
         return response()->json([
             'status' => true,
@@ -63,10 +65,11 @@ class MatkulController extends Controller
         ]);
     }
 
-    public function data($kode = 'all')
+    public function data($kode = 'all', Request $request)
     {
         $guard = Auth::getDefaultDriver();
         $level = 0;
+        $takenMatkulIds = [];
         if ($guard == 'admin') {
             if ($kode == 'all') {
                 $data = Matkul::select('*');
@@ -77,8 +80,7 @@ class MatkulController extends Controller
                 ->orderBy('matkul_jur_id', 'ASC')
                 ->orderBy('matkul_semester', 'ASC')
                 ->orderBy('matkul_hari_order', 'ASC')
-                ->with(['ruang', 'jurusan'])
-                ->get();
+                ->with(['ruang', 'jurusan']);
         } else {
             $user = Auth::user();
             if (@$user->ds_level == 1) {
@@ -89,41 +91,60 @@ class MatkulController extends Controller
                     ->with(['ruang', 'jurusan'])
                     ->get();
             } else {
-                $param = explode('-', $kode); // tipe , jurusan
-                $data = Matkul::where('matkul_tipe', $param[0])
-                    ->where('matkul_jur_id', $param[1])
+                $param = explode('-', (string) $kode); // tipe , jurusan
+                $data = Matkul::where('matkul_tipe', $param[0] ?? '')
+                    ->where('matkul_jur_id', $param[1] ?? 0)
+                    ->orderBy('matkul_semester', 'ASC')
                     ->orderBy('matkul_hari_order', 'ASC')
                     ->with(['ruang', 'jurusan'])
                     ->get();
+
+                if ($guard == 'student' && $request->filled('ta_id')) {
+                    $takenMatkulIds = \App\Models\Krs::where('krs_mhs_id', Auth::id())
+                        ->where('krs_ta_id', $request->ta_id)
+                        ->pluck('krs_matkul_id')
+                        ->flip()
+                        ->all();
+                }
             }
         }
 
         return DataTables::of($data)
             ->addIndexColumn()
+            ->addColumn('ruang_nama', function ($row) {
+                return $row->ruang ? $row->ruang->ruang_nama : '-';
+            })
             ->addColumn('jadwal', function ($row) {
                 $raw =
-                    $row->matkul_hari .
+                    ($row->matkul_hari ?: '-') .
                     '<br>' .
-                    $row->matkul_jadwal .
+                    ($row->matkul_jadwal ?: '-') .
                     ' - ' .
-                    $row->matkul_end;
+                    ($row->matkul_end ?: '-');
                 return $raw;
             })
             ->addColumn('dosens', function ($row) {
-                $id_ds = json_decode($row->matkul_dosen) ?? [];
+                $id_ds = json_decode($row->matkul_dosen, true) ?? [];
                 $arrDsn = [];
-                foreach ($id_ds as $dns) {
-                    $xx = Dosen::select(['ds_nama', 'ds_gelar'])
-                        ->where('ds_id', $dns)
-                        ->first();
-                    array_push($arrDsn, $xx);
+                if (is_array($id_ds)) {
+                    foreach ($id_ds as $dns) {
+                        if (!$dns) {
+                            continue;
+                        }
+                        $xx = Dosen::select(['ds_nama', 'ds_gelar'])
+                            ->where('ds_id', $dns)
+                            ->first();
+                        if ($xx) {
+                            $arrDsn[] = $xx;
+                        }
+                    }
                 }
                 return $arrDsn;
             })
             ->addColumn('periode', function ($row) {
                 return $row->matkul_semester . ' (' . $row->matkul_tipe . ')';
             })
-            ->addColumn('menu', function ($row) use ($guard, $level) {
+            ->addColumn('menu', function ($row) use ($guard, $level, $takenMatkulIds) {
                 $raw = '';
                 if ($guard == 'admin' || $level == 1) {
                     $raw =
@@ -140,10 +161,14 @@ class MatkulController extends Controller
                         ')"><i class="icofont icofont-trash text-danger"></i>Hapus</a>
                             </div>';
                 } else {
-                    $raw =
-                        '<button type="button" onclick="ambilKuliah(' .
-                        $row->matkul_id .
-                        ')" class="btn btn-sm btn-mat btn-success">Ambil</button>';
+                    if (isset($takenMatkulIds[$row->matkul_id])) {
+                        $raw = '<span class="badge badge-secondary"><i class="icofont icofont-check-circled"></i> Sudah Diambil</span>';
+                    } else {
+                        $raw =
+                            '<button type="button" onclick="ambilKuliah(' .
+                            $row->matkul_id .
+                            ')" class="btn btn-sm btn-mat btn-success">Ambil</button>';
+                    }
                 }
                 return $raw;
             })
@@ -160,10 +185,13 @@ class MatkulController extends Controller
         ]);
     }
 
-    public function _cekKode($kode)
+    public function _cekKode($kode, $jur_id = null)
     {
-        $cek = Matkul::where('matkul_kode', $kode)->count();
-        if ($cek > 0) {
+        $qr = Matkul::where('matkul_kode', $kode);
+        if ($jur_id) {
+            $qr->where('matkul_jur_id', $jur_id);
+        }
+        if ($qr->count() > 0) {
             return true;
         } else {
             return false;
@@ -173,7 +201,7 @@ class MatkulController extends Controller
     public function create(Request $request)
     {
         try {
-            if ($this->_cekKode(@$request->matkul_kode)) {
+            if ($this->_cekKode(@$request->matkul_kode, @$request->matkul_jur_id)) {
                 return response()->json([
                     'status' => false,
                     'msg' => 'Kode mata kuliah sudah ada, harap menggunakan kode yang lain',
@@ -195,6 +223,12 @@ class MatkulController extends Controller
             ]);
             $matkul->setNamaHari();
             $matkul->save();
+            AuditLogHelper::log(
+                'PENGATURAN_AKADEMIK',
+                'TAMBAH_MATA_KULIAH',
+                "MK: {$matkul->matkul_kode} - {$matkul->matkul_nama}",
+                "Menambahkan mata kuliah baru ({$matkul->matkul_kode} - {$matkul->matkul_nama}, {$matkul->matkul_sks} SKS, Semester {$matkul->matkul_semester})."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Mata Kuliah berhasil ditambahkan',
@@ -213,7 +247,7 @@ class MatkulController extends Controller
         try {
             $matkul = Matkul::find($request->matkul_id);
             if ($matkul->matkul_kode != $request->matkul_kode) {
-                if ($this->_cekKode(@$request->matkul_kode)) {
+                if ($this->_cekKode(@$request->matkul_kode, @$request->matkul_jur_id)) {
                     return response()->json([
                         'status' => false,
                         'msg' => 'Kode mata kuliah sudah ada, harap menggunakan kode yang lain',
@@ -239,6 +273,12 @@ class MatkulController extends Controller
             $matkul = Matkul::find($request->matkul_id);
             $matkul->setNamaHari();
             $matkul->save();
+            AuditLogHelper::log(
+                'PENGATURAN_AKADEMIK',
+                'EDIT_MATA_KULIAH',
+                "MK: {$matkul->matkul_kode} - {$matkul->matkul_nama}",
+                "Memperbarui data/jadwal mata kuliah ({$matkul->matkul_kode} - {$matkul->matkul_nama}, {$matkul->matkul_hari} {$matkul->matkul_jadwal}-{$matkul->matkul_end})."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Perubahan tersimpan',
@@ -255,7 +295,16 @@ class MatkulController extends Controller
     public function delete(Request $request)
     {
         try {
+            $mkDel = Matkul::find($request->id);
             Matkul::where('matkul_id', $request->id)->delete();
+            if ($mkDel) {
+                AuditLogHelper::log(
+                    'PENGATURAN_AKADEMIK',
+                    'HAPUS_MATA_KULIAH',
+                    "MK: {$mkDel->matkul_kode} - {$mkDel->matkul_nama}",
+                    "Menghapus mata kuliah ({$mkDel->matkul_kode} - {$mkDel->matkul_nama})."
+                );
+            }
             return response()->json([
                 'status' => true,
                 'msg' => 'Mata Kuliah berhasil dihapus',

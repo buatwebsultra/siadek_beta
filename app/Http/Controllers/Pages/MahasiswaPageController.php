@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Pages;
 
 use App\Helpers\Adr;
+use App\Helpers\KrsHelper;
+use App\Helpers\PasswordPolicy;
+use App\Helpers\SkripsiHelper;
 use App\Http\Controllers\Controller;
 use App\Models\{
     Agama,
@@ -12,6 +15,7 @@ use App\Models\{
     Krs,
     Mahasiswa,
     Nilai,
+    Skripsi,
     TahunAjar
 };
 use Illuminate\Http\Request;
@@ -56,26 +60,51 @@ class MahasiswaPageController extends Controller
             ->with(['mahasiswa', 'mahasiswa.jurusan'])
             ->get();
         //new
-        $data['cekUkt'] = Bayar::where('byr_type', 'ukt')
-            ->where('byr_mhs_id', $id_mhs)
-            ->where('byr_ta', $data['ta']->ta_kode)
-            ->first() ?? null;
+        $data['cekUkt'] = KrsHelper::getLatestUkt($id_mhs, $data['ta']->ta_kode);
+        $data['maxSks'] = KrsHelper::getMaxSksByJurusan($data['mhs']->jurusan);
+
+        SkripsiHelper::ensureTablesExist();
+        $data['skripsi'] = Skripsi::where('skripsi_mhs_id', $id_mhs)
+            ->with(['pembimbing1', 'pembimbing2', 'penguji1', 'penguji2'])
+            ->first();
+        $data['taConfig'] = SkripsiHelper::getConfigByJurusan($data['mhs']->jurusan);
+
         return view('mahasiswa.index', $data);
     }
 
     public function indexKrs()
     {
-        $mhs = Auth::user();
-        $data['mhs'] = Mahasiswa::where('mhs_id', Auth::id())
+        $mhsModel = Mahasiswa::where('mhs_id', Auth::id())
             ->with('jurusan')
             ->first();
+        if ($mhsModel) {
+            $mhsModel->_updateSemesterData();
+            $mhsModel->refresh();
+        }
+        $data['mhs'] = $mhsModel;
         $data['tas'] = TahunAjar::where(
             'ta_kode',
             '>=',
-            $mhs->mhs_angkatan . '0'
+            $mhsModel->mhs_angkatan . '0'
         )
             ->orderBy('ta_kode', 'DESC')
             ->get();
+        $data['maxSks'] = KrsHelper::getMaxSksByJurusan($mhsModel ? $mhsModel->jurusan : null);
+        $taAktif = KrsHelper::getCurrentTa();
+        $data['taAktif'] = $taAktif;
+        $data['uktTaAktif'] = ($taAktif && $mhsModel) ? KrsHelper::getLatestUkt($mhsModel->mhs_id, $taAktif->ta_kode) : null;
+        $data['totSksTaAktif'] = ($taAktif && $mhsModel)
+            ? Krs::where('krs_mhs_id', $mhsModel->mhs_id)
+                ->where('krs_ta_id', $taAktif->ta_id)
+                ->with('matkul')
+                ->get()
+                ->sum(function ($item) {
+                    return $item->matkul ? (int) $item->matkul->matkul_sks : 0;
+                })
+            : 0;
+        $data['missingBiodataByTab'] = $mhsModel ? $mhsModel->getMissingRequiredFieldsByTab() : [];
+        $data['missingBiodataFlat'] = $mhsModel ? $mhsModel->getMissingRequiredFieldsFlat() : [];
+        $data['isBiodataComplete'] = empty($data['missingBiodataFlat']);
         return view('mahasiswa.krs', $data);
     }
 
@@ -97,16 +126,21 @@ class MahasiswaPageController extends Controller
 
     public function akun()
     {
-        $data['mhs'] = Mahasiswa::where('mhs_id', Auth::id())
+        $mhs = Mahasiswa::where('mhs_id', Auth::id())
             ->with(['jurusan', 'pembimbing'])
             ->first();
+        $data['mhs'] = $mhs;
+        $data['personalTokens'] = $mhs ? PasswordPolicy::getPersonalTokens($mhs) : [];
+        $data['commonWords'] = PasswordPolicy::$commonWords;
+        $data['keyboardSequences'] = PasswordPolicy::$keyboardSequences;
+        $data['forceChangePassword'] = $mhs ? PasswordPolicy::needsPasswordChange($mhs) : false;
         return view('mahasiswa.akun', $data);
     }
 
     public function dataDiri()
     {
         $data['mhs'] = Mahasiswa::where('mhs_id', Auth::id())
-            ->with(['jurusan', 'pembimbing'])
+            ->with(['jurusan', 'pembimbing', 'kecamatan'])
             ->first();
         // $data['kecs'] = Kecamatan::orderBy('kec_nama', 'ASC')->get();
         $data['kels'] = Keldes::orderBy('kel_nama', 'ASC')->get();
@@ -120,14 +154,26 @@ class MahasiswaPageController extends Controller
 
     public function ukt()
     {
+        $mhs = Auth::user();
         $data['tas'] = TahunAjar::where(
             'ta_kode',
             '>=',
-            Auth::user()->mhs_angkatan . '0'
+            $mhs->mhs_angkatan . '0'
         )
             ->orderBy('ta_kode', 'ASC')
             ->get();
-        $data['mhs'] = Auth::user();
+        $data['mhs'] = $mhs;
+        $data['rejectedUkts'] = Bayar::where('byr_type', 'ukt')
+            ->where('byr_mhs_id', $mhs->mhs_id)
+            ->where('byr_status', 2)
+            ->orderBy('byr_semester', 'DESC')
+            ->get();
+        $taAktif = KrsHelper::getCurrentTa();
+        $data['taAktif'] = $taAktif;
+        $data['uktTaAktif'] = $taAktif ? KrsHelper::getLatestUkt($mhs->mhs_id, $taAktif->ta_kode) : null;
+        $data['totSksTaAktif'] = $taAktif
+            ? Krs::where('krs_mhs_id', $mhs->mhs_id)->where('krs_ta_id', $taAktif->ta_id)->count()
+            : 0;
         return view('mahasiswa.ukt', $data);
     }
 }

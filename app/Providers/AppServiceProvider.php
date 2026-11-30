@@ -64,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
                     View::share('appData', null);
                 }
 
-                if (\Schema::hasTable('tb_tahun_ajar')) {
+                if (\Schema::hasTable('ref_tahun_ajar')) {
                     $ta = TahunAjar::where('ta_status', 1)->first();
                     session()->put('ta_id', @$ta->ta_id ?? date('Y'));
                     session()->put('ta_kode', @$ta->ta_kode ?? date('Y').'1');

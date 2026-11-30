@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Pages;
 
 use App\Helpers\Adr;
+use App\Helpers\KrsHelper;
+use App\Helpers\PasswordPolicy;
+use App\Helpers\SkripsiHelper;
 use App\Http\Controllers\Controller;
 use App\Models\{
     Agama,
@@ -14,6 +17,7 @@ use App\Models\{
     Matkul,
     Ruang,
     SetNilai,
+    Skripsi,
     TahunAjar,
     Waktu
 };
@@ -75,6 +79,49 @@ class DosenPageController extends Controller
         $data['jml_mhs'] = Mahasiswa::where('mhs_jur_id', $dosen->ds_jur_id)->count();
         $data['countMhs'] = Adr::getMahasiswaAng($dosen->ds_jur_id);
         $data['mhs_by_sts'] = Adr::dataMhsBySts($dosen->ds_jur_id);
+        if ($dosen->ds_level == 1) {
+            $data['mhsBelumLengkapAktif'] = Mahasiswa::where('mhs_jur_id', $dosen->ds_jur_id)
+                ->where('mhs_status', 1)
+                ->incompleteBiodata()
+                ->count();
+            $data['mhsBelumLengkapTotal'] = Mahasiswa::where('mhs_jur_id', $dosen->ds_jur_id)
+                ->incompleteBiodata()
+                ->count();
+            $data['monKrs'] = KrsHelper::getMonitoringKrs(KrsHelper::getCurrentTa(), $dosen->ds_jur_id);
+        }
+
+        SkripsiHelper::ensureTablesExist();
+        $data['mhsBimbinganSkripsi'] = Skripsi::where(function ($q) use ($id_ds) {
+            $q->where('skripsi_pembimbing1_id', $id_ds)
+                ->orWhere('skripsi_pembimbing2_id', $id_ds);
+        })
+            ->whereHas('mahasiswa')
+            ->with(['mahasiswa', 'jurusan'])
+            ->orderBy('skripsi_id', 'DESC')
+            ->get();
+
+        $data['mhsPengujiSkripsi'] = Skripsi::where(function ($q) use ($id_ds) {
+            $q->where('skripsi_penguji1_id', $id_ds)
+                ->orWhere('skripsi_penguji2_id', $id_ds);
+        })
+            ->whereHas('mahasiswa')
+            ->with(['mahasiswa', 'jurusan'])
+            ->orderBy('skripsi_id', 'DESC')
+            ->get();
+
+        $p1Cnt = $data['mhsBimbinganSkripsi']->where('skripsi_pembimbing1_id', $id_ds)->count();
+        $p2Cnt = $data['mhsBimbinganSkripsi']->where('skripsi_pembimbing2_id', $id_ds)->count();
+        $u1Cnt = $data['mhsPengujiSkripsi']->where('skripsi_penguji1_id', $id_ds)->count();
+        $u2Cnt = $data['mhsPengujiSkripsi']->where('skripsi_penguji2_id', $id_ds)->count();
+        $data['rekapSkripsi'] = [
+            'p1' => $p1Cnt,
+            'p2' => $p2Cnt,
+            'total_bimb' => $p1Cnt + $p2Cnt,
+            'u1' => $u1Cnt,
+            'u2' => $u2Cnt,
+            'total_uji' => $u1Cnt + $u2Cnt,
+            'total_semua' => $p1Cnt + $p2Cnt + $u1Cnt + $u2Cnt,
+        ];
 
         // dd($data['countMhs']);
         return view('dosen.index', $data);
@@ -128,7 +175,7 @@ class DosenPageController extends Controller
 
         //cek jadwal input
         $jadPen = Waktu::where('wk_ta_id', $data['ta']->ta_id)->first();
-        if (!$jadPen->wk_status == 1) {
+        if (!$jadPen || $jadPen->wk_status != 1) {
             return redirect()
                 ->route('lecturer.penilaian')
                 ->with('error', 'Jadwal penilaian belum dibuka');
@@ -169,7 +216,12 @@ class DosenPageController extends Controller
 
     public function akun()
     {
-        $data['akun'] = Dosen::find(Auth::id());
+        $dosen = Dosen::find(Auth::id());
+        $data['akun'] = $dosen;
+        $data['personalTokens'] = $dosen ? PasswordPolicy::getPersonalTokens($dosen) : [];
+        $data['commonWords'] = PasswordPolicy::$commonWords;
+        $data['keyboardSequences'] = PasswordPolicy::$keyboardSequences;
+        $data['forceChangePassword'] = $dosen ? PasswordPolicy::needsPasswordChange($dosen) : false;
         return view('dosen.akun', $data);
     }
 
@@ -201,6 +253,13 @@ class DosenPageController extends Controller
         $data['agama'] = Agama::orderBy('agm_id', 'ASC')->get();
         $data['tas'] = TahunAjar::orderBy('ta_kode', 'DESC')->get();
         $data['stsMahasiswa'] = Adr::$stsMahasiswa;
+        $data['incompleteAktifCount'] = Mahasiswa::where('mhs_jur_id', $data['kaprodi']->ds_jur_id)
+            ->where('mhs_status', 1)
+            ->incompleteBiodata()
+            ->count();
+        $data['incompleteTotalCount'] = Mahasiswa::where('mhs_jur_id', $data['kaprodi']->ds_jur_id)
+            ->incompleteBiodata()
+            ->count();
         return view('admin.mahasiswa', $data);
     }
 
@@ -251,6 +310,7 @@ class DosenPageController extends Controller
 
     public function setPenilaian()
     {
+        KrsHelper::ensureMaxSksColumn();
         $ds = Auth::user();
         $data['isKaprodi'] = true;
         $data['jurusan'] = Jurusan::where('jur_id', $ds->ds_jur_id)->first();
@@ -328,6 +388,12 @@ class DosenPageController extends Controller
         $ds = Auth::user();
         $data['jurusans'] = Jurusan::where('jur_id', $ds->ds_jur_id)->get();
         $data['tas'] = TahunAjar::orderBy('ta_kode', 'DESC')->get();
+        $data['angkatans'] = Mahasiswa::where('mhs_jur_id', $ds->ds_jur_id)
+            ->whereNotNull('mhs_angkatan')
+            ->select('mhs_angkatan')
+            ->distinct()
+            ->orderBy('mhs_angkatan', 'DESC')
+            ->pluck('mhs_angkatan');
         return view('pages.laporan', $data);
     }
 }

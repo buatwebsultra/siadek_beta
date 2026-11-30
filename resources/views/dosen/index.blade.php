@@ -42,6 +42,43 @@
                     <h5 class="cfont1">{{ $appData->app_author }}</h5>
                 </div>
             </div>
+            @if ($ds->ds_level == 1 && (($mhsBelumLengkapAktif ?? 0) > 0 || ($mhsBelumLengkapTotal ?? 0) > 0))
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="alert alert-warning icons-alert m-b-20" style="border-left: 5px solid #fe9365;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-warning-alt"></i> Notifikasi Kelengkapan Biodata Mahasiswa ({{ $dosen->jurusan->jur_jenjang }} {{ $dosen->jurusan->jur_nama }})</strong>
+                            </p>
+                            <p class="m-b-10">
+                                Terdapat <strong>{{ $mhsBelumLengkapAktif ?? 0 }} mahasiswa aktif</strong> (total <strong>{{ $mhsBelumLengkapTotal ?? 0 }} mahasiswa</strong> di Prodi ini) yang belum melengkapi kolom wajib bertanda bintang (<strong>*</strong>) pada Detail Mahasiswa.
+                            </p>
+                            <a href="{{ route('lead.mahasiswa', ['filter' => 'incomplete_aktif']) }}" class="btn btn-sm btn-warning btn-square">
+                                <i class="icofont icofont-people"></i> Daftar Data Pokok Mahasiswa Belum Lengkap
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            @endif
+            @if ($ds->ds_level == 1 && isset($monKrs['ta']) && $monKrs['ta'] && ($monKrs['belum_krs_total'] ?? 0) > 0)
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="alert alert-info icons-alert m-b-20" style="border-left: 5px solid #4099ff;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-hat-alt"></i> Monitoring KRS Mahasiswa Aktif — TA {{ $monKrs['ta']->ta_kode }} ({{ $dosen->jurusan->jur_jenjang }} {{ $dosen->jurusan->jur_nama }})</strong>
+                            </p>
+                            <p class="m-b-10">
+                                Terdapat <strong>{{ $monKrs['belum_krs_total'] }} mahasiswa aktif belum mengisi KRS</strong>
+                                (di antaranya <span class="badge badge-success">{{ $monKrs['ukt_valid_belum_krs_count'] }} Sudah Valid UKT Belum KRS</span> &amp;
+                                <span class="badge badge-warning">{{ $monKrs['belum_ukt_belum_krs_count'] }} Belum Valid UKT</span>)
+                                &bull; Sudah Mengisi KRS: <strong>{{ $monKrs['sudah_krs_count'] }} Mahasiswa</strong>.
+                            </p>
+                            <button type="button" onclick="$('#modal_belum_krs_kaprodi').modal('show')" class="btn btn-sm btn-primary btn-square">
+                                <i class="icofont icofont-list"></i> Daftar Mahasiswa Belum KRS ({{ $monKrs['belum_krs_total'] }})
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
             <div class="row">
                 <div class="col-md-5">
                     <div class="row simple-cards users-card">
@@ -191,6 +228,159 @@
 
             </div>
 
+            <!-- Rekap Beban Bimbingan & Pengujian Skripsi / KTI / COC Dosen -->
+            <div class="row m-t-10">
+                <div class="col-md-4">
+                    <div class="card bg-c-blue text-white widget-visitor-card">
+                        <div class="card-block-small text-center">
+                            <h2>{{ $rekapSkripsi['total_bimb'] ?? 0 }}</h2>
+                            <h6>Total Bimbingan (Skripsi/KTI/COC)</h6>
+                            <small>Pembimbing I: {{ $rekapSkripsi['p1'] ?? 0 }} &nbsp;|&nbsp; Pembimbing II: {{ $rekapSkripsi['p2'] ?? 0 }}</small>
+                            <i class="icofont icofont-graduate-alt"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-c-yellow text-white widget-visitor-card">
+                        <div class="card-block-small text-center">
+                            <h2>{{ $rekapSkripsi['total_uji'] ?? 0 }}</h2>
+                            <h6>Total Menguji (Skripsi/KTI/COC)</h6>
+                            <small>Penguji I: {{ $rekapSkripsi['u1'] ?? 0 }} &nbsp;|&nbsp; Penguji II: {{ $rekapSkripsi['u2'] ?? 0 }}</small>
+                            <i class="icofont icofont-law-document"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-c-green text-white widget-visitor-card">
+                        <div class="card-block-small text-center">
+                            <h2>{{ $rekapSkripsi['total_semua'] ?? 0 }}</h2>
+                            <h6>Total Beban Plotting TA/Skripsi/COC</h6>
+                            <small>Bimbingan: {{ $rekapSkripsi['total_bimb'] ?? 0 }} &nbsp;|&nbsp; Menguji: {{ $rekapSkripsi['total_uji'] ?? 0 }}</small>
+                            <i class="icofont icofont-chart-bar-graph"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Plotting Skripsi / KTI / COC pada Dashboard Dosen -->
+            <div class="row m-t-10">
+                <div class="col-md-6">
+                    <div class="card border-left-1">
+                        <div class="card-header bg-light">
+                            <h5><i class="icofont icofont-graduate-alt text-primary"></i> Mahasiswa Bimbingan (Skripsi / KTI / COC)</h5>
+                            <span class="badge badge-primary f-right">{{ $mhsBimbinganSkripsi->count() }} Mahasiswa</span>
+                        </div>
+                        <div class="card-block">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover table-striped" style="font-size: 9pt;">
+                                    <thead>
+                                        <tr>
+                                            <th width="25">#</th>
+                                            <th>Mahasiswa</th>
+                                            <th>Judul</th>
+                                            <th class="text-center">Nilai</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse ($mhsBimbinganSkripsi as $b)
+                                            <tr>
+                                                <td>{{ $loop->iteration }}</td>
+                                                <td>
+                                                    <strong>{{ $b->mahasiswa->mhs_nama }}</strong><br>
+                                                    <small class="text-primary">{{ $b->mahasiswa->mhs_nim }}</small>
+                                                    <span class="badge badge-default">{{ $b->skripsi_pembimbing1_id == $ds->ds_id ? 'P1' : 'P2' }}</span>
+                                                </td>
+                                                <td style="white-space: normal; max-width: 200px;">
+                                                    <small>{{ $b->skripsi_judul }}</small>
+                                                    @php $db = \App\Helpers\SkripsiHelper::getDocumentAvailability($b); @endphp
+                                                    <div class="m-t-5">
+                                                        @if ($b->skripsi_file_proposal)
+                                                            <a href="{{ asset($b->skripsi_file_proposal) }}" target="_blank" class="badge badge-info"><i class="icofont icofont-file-pdf"></i> Proposal</a>
+                                                        @endif
+                                                        @if ($db['sk_pembimbing']['enabled'])
+                                                            <a href="{{ route('print.skripsi.sk', $b->skripsi_id) }}" target="_blank" class="badge badge-success"><i class="icofont icofont-download"></i> SK Pembimbing</a>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                                <td class="text-center">
+                                                    @if ($b->skripsi_nilai_akhir !== null)
+                                                        <span class="badge badge-success">{{ $b->skripsi_nilai_akhir }} ({{ $b->skripsi_grade }})</span>
+                                                    @else
+                                                        <span class="text-muted">-</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted">Belum ada mahasiswa bimbingan yang di-plotting.</td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-left-1">
+                        <div class="card-header bg-light">
+                            <h5><i class="icofont icofont-law-document text-warning"></i> Mahasiswa Sebagai Dosen Penguji</h5>
+                            <span class="badge badge-warning f-right">{{ $mhsPengujiSkripsi->count() }} Mahasiswa</span>
+                        </div>
+                        <div class="card-block">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover table-striped" style="font-size: 9pt;">
+                                    <thead>
+                                        <tr>
+                                            <th width="25">#</th>
+                                            <th>Mahasiswa</th>
+                                            <th>Judul &amp; Jadwal</th>
+                                            <th class="text-center">Nilai</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse ($mhsPengujiSkripsi as $u)
+                                            <tr>
+                                                <td>{{ $loop->iteration }}</td>
+                                                <td>
+                                                    <strong>{{ $u->mahasiswa->mhs_nama }}</strong><br>
+                                                    <small class="text-primary">{{ $u->mahasiswa->mhs_nim }}</small>
+                                                    <span class="badge badge-warning">{{ $u->skripsi_penguji1_id == $ds->ds_id ? 'Penguji I' : 'Penguji II' }}</span>
+                                                </td>
+                                                <td style="white-space: normal; max-width: 200px;">
+                                                    <small>{{ $u->skripsi_judul }}</small>
+                                                    @if ($u->skripsi_sidang_tgl)
+                                                        <br><small class="text-muted"><i class="icofont icofont-calendar"></i> {{ $u->skripsi_sidang_tgl }} ({{ $u->skripsi_sidang_jam ?? '-' }})</small>
+                                                    @endif
+                                                    @php $du = \App\Helpers\SkripsiHelper::getDocumentAvailability($u); @endphp
+                                                    <div class="m-t-5">
+                                                        @if ($du['sk_penguji']['enabled'])
+                                                            <a href="{{ route('print.skripsi.sk-penguji', $u->skripsi_id) }}" target="_blank" class="badge badge-info"><i class="icofont icofont-download"></i> SK Penguji</a>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                                <td class="text-center">
+                                                    @if ($u->skripsi_nilai_akhir !== null)
+                                                        <span class="badge badge-success">{{ $u->skripsi_nilai_akhir }} ({{ $u->skripsi_grade }})</span>
+                                                    @else
+                                                        <span class="text-muted">-</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted">Belum ada mahasiswa yang diuji.</td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 
@@ -231,15 +421,104 @@
             </div>
         </div>
     </div>
+
+    @if ($ds->ds_level == 1 && isset($monKrs['ta']) && $monKrs['ta'])
+        <div class="modal fade" id="modal_belum_krs_kaprodi" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document" style="max-width: 900px;">
+                <div class="modal-content border-top-1">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="icofont icofont-hat-alt text-primary"></i> Daftar Mahasiswa Aktif Belum Mengisi KRS — TA {{ $monKrs['ta']->ta_kode }}</h5>
+                        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row m-b-10">
+                            <div class="col-md-6">
+                                <label class="f-w-600">Filter Status Pembayaran UKT</label>
+                                <select id="filter_ukt_kaprodi_krs" class="form-control form-control-sm" onchange="filterModalBelumKrsKaprodi()">
+                                    <option value="all">-- Semua Mahasiswa Belum KRS ({{ $monKrs['belum_krs_total'] }}) --</option>
+                                    <option value="valid">Sudah Valid UKT Belum KRS ({{ $monKrs['ukt_valid_belum_krs_count'] }})</option>
+                                    <option value="not_valid">Belum Upload / Belum Valid UKT ({{ $monKrs['belum_ukt_belum_krs_count'] }})</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="table-responsive" style="max-height: 450px; overflow-y: auto;">
+                            <table class="table table-sm table-bordered table-hover" style="font-size: 9.5pt;">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th width="35" class="text-center">#</th>
+                                        <th>NIM</th>
+                                        <th>Nama Mahasiswa</th>
+                                        <th class="text-center">Angkatan</th>
+                                        <th class="text-center">Status UKT TA {{ $monKrs['ta']->ta_kode }}</th>
+                                        <th class="text-center">Biodata (*)</th>
+                                        <th class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody_belum_krs_kaprodi">
+                                    @forelse ($monKrs['list_belum_krs'] as $idx => $item)
+                                        <tr data-ukt="{{ $item['ukt_code'] }}">
+                                            <td class="text-center row-num-krs">{{ $idx + 1 }}</td>
+                                            <td><strong>{{ $item['mhs_nim'] }}</strong></td>
+                                            <td>{{ $item['mhs_nama'] }}</td>
+                                            <td class="text-center">{{ $item['mhs_angkatan'] }}</td>
+                                            <td class="text-center">
+                                                @if ($item['ukt_code'] === 'valid')
+                                                    <span class="badge badge-success">{{ $item['ukt_label'] }}</span>
+                                                @elseif ($item['ukt_code'] === 'pending')
+                                                    <span class="badge badge-info">{{ $item['ukt_label'] }}</span>
+                                                @else
+                                                    <span class="badge badge-warning">{{ $item['ukt_label'] }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                @if ($item['biodata_lengkap'])
+                                                    <span class="badge badge-success">Lengkap</span>
+                                                @else
+                                                    <span class="badge badge-danger">Belum Lengkap</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                <a href="{{ route('lead.mahasiswa.detail', $item['mhs_id']) }}" class="btn btn-sm btn-primary py-0 px-2">Detail</a>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted">Seluruh mahasiswa aktif telah mengisi KRS.</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default btn-round" data-dismiss="modal">Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 @endsection
 @section('script')
     <script type="text/javascript">
         $('#mn1').addClass('active');
-        //   $('#mn2').addClass('active pcoded-trigger');
-        //   $('#mn2-1').addClass('active');
 
         function initMhs() {
             $('#modal1').modal('show');
+        }
+
+        function filterModalBelumKrsKaprodi() {
+            let val = $('#filter_ukt_kaprodi_krs').val();
+            let no = 1;
+            $('#tbody_belum_krs_kaprodi tr[data-ukt]').each(function() {
+                let code = $(this).data('ukt');
+                let show = (val === 'all') || (val === 'valid' && code === 'valid') || (val === 'not_valid' && code !== 'valid');
+                if (show) {
+                    $(this).show();
+                    $(this).find('.row-num-krs').text(no++);
+                } else {
+                    $(this).hide();
+                }
+            });
         }
     </script>
 @endsection

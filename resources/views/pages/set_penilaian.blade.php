@@ -35,6 +35,36 @@
         <div class="page-body">
             <div class="row">
                 <div class="col-sm-12">
+                    <div class="card border-left-1 m-b-20">
+                        <div class="card-header">
+                            <h5><i class="icofont icofont-hat-alt text-primary"></i> Pengaturan Batas Maksimal SKS KRS ({{ $jurusan->jur_nama . ' - ' . $jurusan->jur_jenjang }})</h5>
+                            <hr>
+                        </div>
+                        <div class="card-block">
+                            <form action="{{ route('pro.krs.max-sks') }}" method="POST">
+                                @csrf
+                                <div class="row align-items-end">
+                                    <div class="col-md-5">
+                                        <div class="form-group m-b-0">
+                                            <label class="req f-w-600">Batas Maksimal SKS KRS Mahasiswa per Semester</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" min="1" max="30" name="jur_max_sks" class="form-control" value="{{ $jurusan->jur_max_sks ?? 24 }}" required>
+                                                <div class="input-group-append">
+                                                    <span class="input-group-text">SKS</span>
+                                                </div>
+                                            </div>
+                                            <small class="text-muted">Mahasiswa tidak dapat mengambil mata kuliah melebihi batas SKS ini pada satu semester.</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3 m-t-10">
+                                        <button type="submit" class="btn btn-sm btn-primary"><i class="icofont icofont-save"></i> Simpan Batas SKS</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-12">
                     <div class="card border-left-2">
                         <div class="card-header">
                             <h5><i class="icofont icofont-settings text-warning"></i> Penilaian

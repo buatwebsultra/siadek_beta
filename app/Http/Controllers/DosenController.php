@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
+use App\Helpers\PasswordPolicy;
 use App\Models\Dosen;
 use App\Models\Matkul;
 use Illuminate\Http\Request;
@@ -103,8 +105,7 @@ class DosenController extends Controller
             ->orderBy('ds_jur_id', 'ASC')
             ->orderBy('ds_level', 'DESC')
             ->orderBy('ds_nama', 'ASC')
-            ->with(['jurusan'])
-            ->get();
+            ->with(['jurusan']);
         return DataTables::of($data)
             ->addIndexColumn()
             ->addColumn('namanip', function ($row) {
@@ -184,6 +185,12 @@ class DosenController extends Controller
                 'ds_pendidikan' => $request->ds_pendidikan,
                 'password' => Hash::make($request->ds_nip),
             ]);
+            AuditLogHelper::log(
+                'DATA_DOSEN',
+                'TAMBAH_DOSEN',
+                "Dosen: {$request->ds_nip} - {$request->ds_nama}",
+                "Menambahkan data dosen baru ({$request->ds_nip} - {$request->ds_nama})."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Dosen/Pengajar berhasil ditambahkan',
@@ -277,6 +284,12 @@ class DosenController extends Controller
                             'ds_alamat',
                         ])
                     );
+                    AuditLogHelper::log(
+                        'DATA_DOSEN',
+                        'EDIT_DOSEN',
+                        "Dosen: {$request->ds_nip} - {$request->ds_nama}",
+                        "Memperbarui data utama dosen ({$request->ds_nip} - {$request->ds_nama})."
+                    );
                     return response()->json([
                         'status' => true,
                         'msg' => 'Perubahan tersimpan',
@@ -284,6 +297,15 @@ class DosenController extends Controller
                     break;
             }
             Dosen::where('ds_id', $id_ds)->update($data);
+            $dsUpdated = Dosen::find($id_ds);
+            if ($dsUpdated) {
+                AuditLogHelper::log(
+                    'DATA_DOSEN',
+                    'UPDATE_BIODATA_DOSEN',
+                    "Dosen: {$dsUpdated->ds_nip} - {$dsUpdated->ds_nama}",
+                    "Memperbarui biodata dosen (Bagian {$request->update_tipe})."
+                );
+            }
             return redirect()
                 ->back()
                 ->with('success', 'Perubahan tersimpan');
@@ -299,7 +321,16 @@ class DosenController extends Controller
     public function delete(Request $request)
     {
         try {
+            $dsDel = Dosen::find($request->id);
             Dosen::where('ds_id', $request->id)->delete();
+            if ($dsDel) {
+                AuditLogHelper::log(
+                    'DATA_DOSEN',
+                    'HAPUS_DOSEN',
+                    "Dosen: {$dsDel->ds_nip} - {$dsDel->ds_nama}",
+                    "Menghapus data dosen ({$dsDel->ds_nip} - {$dsDel->ds_nama})."
+                );
+            }
             return response()->json([
                 'status' => true,
                 'msg' => 'Dosen/Pengajar berhasil dihapus',
@@ -318,6 +349,12 @@ class DosenController extends Controller
             $ds = Dosen::where('ds_id', $request->id)->first();
             $ds->password = Hash::make($ds->ds_nip . '+D0s3n');
             $ds->save();
+            AuditLogHelper::log(
+                'KEAMANAN_AKUN',
+                'RESET_PASSWORD_DOSEN',
+                "Dosen: {$ds->ds_nip} - {$ds->ds_nama}",
+                "Mereset password akun dosen {$ds->ds_nip} ({$ds->ds_nama}) ke password default."
+            );
             return response()->json([
                 'status' => true,
                 'msg' =>
@@ -336,23 +373,59 @@ class DosenController extends Controller
         if ($request->pass_b != $request->pass_b2) {
             return response()->json([
                 'status' => false,
-                'msg' => 'Password baru tidak cocok',
+                'msg' => 'Konfirmasi password baru tidak cocok.',
             ]);
         }
+
         $user = Dosen::find(Auth::id());
-        if (Hash::check($request->pass_l, $user->password)) {
-            $user->password = Hash::make($request->pass_b);
-            $user->save();
-            return response()->json([
-                'status' => true,
-                'msg' => 'Password berhasil diubah',
-            ]);
-        } else {
+        if (!Hash::check($request->pass_l, $user->password)) {
             return response()->json([
                 'status' => false,
-                'msg' => 'Password lama anda salah',
+                'msg' => 'Password lama Anda salah.',
             ]);
         }
+
+        if ($request->pass_b === $request->pass_l || Hash::check($request->pass_b, $user->password)) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Password baru tidak boleh sama dengan password lama.',
+            ]);
+        }
+
+        if (PasswordPolicy::isDefaultPassword((string) $request->pass_b, $user)) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Password baru tidak boleh menggunakan password default.',
+            ]);
+        }
+
+        $validation = PasswordPolicy::validate((string) $request->pass_b, $user);
+        if (!$validation['valid']) {
+            return response()->json([
+                'status' => false,
+                'msg' => implode("\n• ", array_merge(['Password belum memenuhi ketentuan:'], $validation['errors'])),
+                'errors' => $validation['errors'],
+            ]);
+        }
+
+        $wasForced = (bool) session('force_change_password', false);
+        $user->password = Hash::make($request->pass_b);
+        $user->save();
+
+        session()->put('force_change_password', false);
+
+        AuditLogHelper::log(
+            'KEAMANAN_AKUN',
+            'UBAH_PASSWORD_DOSEN',
+            "Dosen: {$user->ds_nip} - {$user->ds_nama}",
+            "Dosen memperbarui password akunnya."
+        );
+
+        return response()->json([
+            'status' => true,
+            'msg' => 'Password berhasil diperbarui sesuai standar keamanan.',
+            'redirect' => $wasForced ? route('lecturer') : null,
+        ]);
     }
 
     public function setFoto(Request $request)

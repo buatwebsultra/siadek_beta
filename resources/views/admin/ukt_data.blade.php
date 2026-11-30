@@ -380,12 +380,17 @@
             $('#obj_file').attr('data', globalAppUrl + data.byr_bukti);
             $('#emb_file').attr('src', globalAppUrl + data.byr_bukti);
             $('#show_upload_at').html(data.upload_at);
-            $('#ket_ukt').html(data.byr_ket);
+            $('#ket_ukt').val(data.byr_ket || '-');
             $('#modal_bukti').modal('show');
         }
 
         function gasValidasi(status) {
-            let isiKet = $('#ket_ukt').val();
+            let isiKet = ($('#ket_ukt').val() || '').trim();
+            if (status == 2 && (isiKet === '' || isiKet === '-')) {
+                alertError('Mohon isi Keterangan / Alasan Penolakan terlebih dahulu agar mahasiswa mengetahui penyebab bukti pembayaran ditolak.');
+                $('#ket_ukt').focus();
+                return;
+            }
             $('#byr_ketx').val(isiKet);
             $('#byr_status').val(status);
             $('#form-valid').trigger('submit');

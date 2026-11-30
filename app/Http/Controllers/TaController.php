@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
 use App\Models\TahunAjar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -73,6 +74,12 @@ class TaController extends Controller
                 ]);
             }
             TahunAjar::create($request->only(['ta_kode']));
+            AuditLogHelper::log(
+                'PENGATURAN_AKADEMIK',
+                'TAMBAH_TAHUN_AJARAN',
+                "Tahun Ajaran: {$request->ta_kode}",
+                "Menambahkan Tahun Ajaran baru: {$request->ta_kode}."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Tahun ajaran berhasil ditambahkan',
@@ -93,7 +100,14 @@ class TaController extends Controller
     public function delete(Request $request)
     {
         try {
+            $taDel = TahunAjar::find($request->id);
             TahunAjar::where('ta_id', $request->id)->delete();
+            AuditLogHelper::log(
+                'PENGATURAN_AKADEMIK',
+                'HAPUS_TAHUN_AJARAN',
+                'Tahun Ajaran: ' . ($taDel ? $taDel->ta_kode : $request->id),
+                'Menghapus Tahun Ajaran ' . ($taDel ? $taDel->ta_kode : $request->id) . '.'
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Tahun ajaran berhasil dihapus',
@@ -108,9 +122,20 @@ class TaController extends Controller
 
     public function kunci(Request $request)
     {
-        TahunAjar::where('ta_status', 1)->update(['ta_status' => 0]);
+        $taTarget = TahunAjar::find($request->id);
+        if ($request->ta_status == 1) {
+            TahunAjar::where('ta_status', 1)->update(['ta_status' => 0]);
+        }
         TahunAjar::where('ta_id', $request->id)->update(
             $request->only(['ta_status'])
+        );
+        $aksiTa = ($request->ta_status == 1) ? 'BUKA_TAHUN_AJARAN' : 'KUNCI_TAHUN_AJARAN';
+        $statusTa = ($request->ta_status == 1) ? 'Aktif (Dibuka)' : 'Terkunci';
+        AuditLogHelper::log(
+            'PENGATURAN_AKADEMIK',
+            $aksiTa,
+            'Tahun Ajaran: ' . ($taTarget ? $taTarget->ta_kode : $request->id),
+            'Mengubah status Tahun Ajaran ' . ($taTarget ? $taTarget->ta_kode : $request->id) . ' menjadi ' . $statusTa . '.'
         );
         return response()->json([
             'status' => true,

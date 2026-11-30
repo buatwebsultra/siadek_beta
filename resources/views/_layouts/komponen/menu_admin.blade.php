@@ -72,6 +72,13 @@
                 </a>
             </li>
 
+            <li class="" id="mn-adm-skripsi">
+                <a href="{{ route('admin.skripsi') }}">
+                    <span class="pcoded-micon"><i class="icofont icofont-graduate-alt text-primary"></i></span>
+                    <span class="pcoded-mtext">Skripsi / KTI / COC</span>
+                </a>
+            </li>
+
             <li class="" id="mn9">
                 <a href="{{ route('admin.ukt') }}">
                     <span class="pcoded-micon"><i class="icofont icofont-clip-board text-primary"></i></span>
@@ -83,6 +90,13 @@
                 <a href="{{ route('admin.laporan') }}">
                     <span class="pcoded-micon"><i class="icofont icofont-files text-primary"></i></span>
                     <span class="pcoded-mtext">Laporan</span>
+                </a>
+            </li>
+
+            <li class="" id="mn-audit">
+                <a href="{{ route('admin.audit-log') }}">
+                    <span class="pcoded-micon"><i class="icofont icofont-history text-primary"></i></span>
+                    <span class="pcoded-mtext">Audit Log</span>
                 </a>
             </li>
 
@@ -116,6 +130,13 @@
                 <a href="{{ route('admin.ukt') }}">
                     <span class="pcoded-micon"><i class="icofont icofont-clip-board text-primary"></i></span>
                     <span class="pcoded-mtext">Pembayaran SPP</span>
+                </a>
+            </li>
+
+            <li class="" id="mn-adm-skripsi">
+                <a href="{{ route('admin.skripsi') }}">
+                    <span class="pcoded-micon"><i class="icofont icofont-graduate-alt text-primary"></i></span>
+                    <span class="pcoded-mtext">Skripsi / KTI / COC</span>
                 </a>
             </li>
 

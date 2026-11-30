@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AuditLogHelper;
+use App\Models\Jurusan;
 use App\Models\SetNilai;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,6 +35,14 @@ class SetNilaiController extends Controller
                 'sn_gd_d_end',
                 'sn_gd_e_end',
             ])
+        );
+        $jurData = Jurusan::find($jur);
+        $jurNama = $jurData ? "{$jurData->jur_nama} ({$jurData->jur_jenjang})" : "Prodi ID {$jur}";
+        AuditLogHelper::log(
+            'PENILAIAN',
+            'UBAH_PENGATURAN_NILAI',
+            "Prodi: {$jurNama}",
+            "Memperbarui bobot penilaian ({$jurNama}): Hadir {$request->sn_hadir}%, Tugas {$request->sn_tugas}%, Kuis {$request->sn_kuis}%, UTS {$request->sn_mid}%, UAS {$request->sn_final}%."
         );
         return redirect()->back()->with('success', 'Pengaturan tersimpan.');
     }

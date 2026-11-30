@@ -6,6 +6,7 @@ use App\Exports\DataMahasiswaExport;
 use App\Exports\MhsAkademikExport;
 use App\Exports\NilaiMatkulExport;
 use App\Exports\TemPenilaianExport;
+use App\Helpers\AuditLogHelper;
 use App\Http\Controllers\Controller;
 use App\Imports\TemPenilaianImport;
 use App\Models\Jurusan;
@@ -78,6 +79,18 @@ class ExcelController extends Controller
 
         $sukses = session()->get('sukses_import', 0);
         session()->forget('sukses_import');
+
+        $mkImport = Matkul::find($request->matkul_id);
+        $taImport = TahunAjar::find($request->ta_id);
+        $mkNama = $mkImport ? $mkImport->matkul_nama : "ID {$request->matkul_id}";
+        $taKode = $taImport ? $taImport->ta_kode : "ID {$request->ta_id}";
+        AuditLogHelper::log(
+            'PENILAIAN',
+            'IMPORT_NILAI_EXCEL',
+            "Mata Kuliah: {$mkNama} (TA {$taKode})",
+            "Mengimpor {$sukses} data nilai mahasiswa via file Excel pada mata kuliah {$mkNama} (TA {$taKode})."
+        );
+
         return redirect()
             ->back()
             ->with(
@@ -98,11 +111,22 @@ class ExcelController extends Controller
 
     public function dataMahasiswa(Request $request)
     {
-        $jurusan = Jurusan::find($request->export_jur_id);
-        $new = $request->export_angkatan.'_'.$jurusan->jur_nama.'_'.$jurusan->jur_jenjang;
+        $jurId = $request->export_jur_id ?? 'all';
+        $angkatan = $request->export_angkatan ?? 'all';
+
+        if ($jurId !== 'all') {
+            $jurusan = Jurusan::find($jurId);
+            $jurLabel = $jurusan ? $jurusan->jur_nama . '_' . $jurusan->jur_jenjang : 'prodi';
+        } else {
+            $jurLabel = 'semua_prodi';
+        }
+
+        $angLabel = $angkatan !== 'all' ? 'angkatan_' . $angkatan : 'semua_angkatan';
+        $new = 'data_mahasiswa_' . $angLabel . '_' . $jurLabel;
+
         return Excel::download(
-            new DataMahasiswaExport($request->export_jur_id, $request->export_angkatan),
-            Str::slug($new) . '_' . time() . '.xlsx'
+            new DataMahasiswaExport($jurId, $angkatan),
+            Str::slug($new, '_') . '_' . time() . '.xlsx'
         );
     }
 }

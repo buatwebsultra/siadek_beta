@@ -11,10 +11,25 @@
 
     if (@$isKaprodi) {
         $mn = '';
-        $pageName = 'Detail Dosen/Pengajar';
+        $pageName = 'Detail Mahasiswa';
         $action = route('admin.mahasiswa.update');
         $actionFoto = route('admin.mahasiswa.set-foto');
     }
+
+    $missingByTab = $mhs->getMissingRequiredFieldsByTab();
+    $missingFlat = $mhs->getMissingRequiredFieldsFlat();
+    $isBiodataComplete = empty($missingFlat);
+    $cntTab1 = isset($missingByTab['Data Mahasiswa']) ? count($missingByTab['Data Mahasiswa']) : 0;
+    $cntTab2 = isset($missingByTab['Alamat']) ? count($missingByTab['Alamat']) : 0;
+    $cntTab3 = isset($missingByTab['Orang Tua']) ? count($missingByTab['Orang Tua']) : 0;
+    $cleanInputVal = function ($val) {
+        $t = trim((string) $val);
+        return in_array($t, ['-', '_'], true) ? '' : $t;
+    };
+    $cleanNumVal = function ($val) {
+        $t = preg_replace('/[^\d]/', '', (string) $val);
+        return $t;
+    };
 @endphp
 @extends('_layouts.app')
 @section('css')
@@ -65,6 +80,35 @@
                     </div>
                 @endif
 
+                @if (!$isBiodataComplete)
+                    <div class="col-md-12">
+                        <div class="alert alert-danger icons-alert m-b-15" style="border-left: 5px solid #eb3422;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-warning-alt"></i> Data Wajib Bertanda Bintang (*) Belum Lengkap ({{ count($missingFlat) }} Kolom)!</strong>
+                            </p>
+                            <ul class="m-b-5 pl-3" style="font-size: 9.5pt;">
+                                @foreach ($missingByTab as $tabTitle => $tabFields)
+                                    <li><strong>Tab {{ $tabTitle }}:</strong> {{ implode(', ', $tabFields) }}</li>
+                                @endforeach
+                            </ul>
+                            @if ($guard == 'student')
+                                <small>Silakan lengkapi seluruh kolom bertanda bintang (<strong>*</strong>) pada masing-masing tab lalu klik <strong>Simpan</strong> sebelum mengunci biodata.</small>
+                            @else
+                                <small>Mahasiswa <strong>{{ $mhs->mhs_nama }} ({{ $mhs->mhs_nim }})</strong> masih memiliki kolom wajib bertanda bintang (<strong>*</strong>) yang belum dilengkapi.</small>
+                            @endif
+                        </div>
+                    </div>
+                @else
+                    <div class="col-md-12">
+                        <div class="alert alert-success icons-alert m-b-15" style="border-left: 5px solid #2ed8b6;">
+                            <p class="m-b-0">
+                                <strong><i class="icofont icofont-check-circled"></i> Data Wajib Lengkap!</strong>
+                                <span>Seluruh kolom wajib bertanda bintang (*) pada Data Mahasiswa, Alamat, dan Orang Tua telah terisi lengkap.</span>
+                            </p>
+                        </div>
+                    </div>
+                @endif
+
                 @if ($mhs->mhs_kunci_data == 0 && $guard == 'student')
                     <div class="col-md-12">
                         <div class="alert alert-warning icons-alert">
@@ -84,15 +128,33 @@
                                     <ul class="nav nav-tabs  tabs" role="tablist">
                                         <li class="nav-item">
                                             <a class="nav-link active" data-toggle="tab" href="#data1" role="tab"><i
-                                                    class="icofont icofont-user-alt-5 text-primary"></i> Data Mahasiswa</a>
+                                                    class="icofont icofont-user-alt-5 text-primary"></i> Data Mahasiswa
+                                                @if ($cntTab1 > 0)
+                                                    <span class="badge badge-danger ml-1">{{ $cntTab1 }}</span>
+                                                @else
+                                                    <i class="icofont icofont-check-circled text-success ml-1"></i>
+                                                @endif
+                                            </a>
                                         </li>
                                         <li class="nav-item">
                                             <a class="nav-link" data-toggle="tab" href="#alamat1" role="tab">
-                                                Alamat</a>
+                                                Alamat
+                                                @if ($cntTab2 > 0)
+                                                    <span class="badge badge-danger ml-1">{{ $cntTab2 }}</span>
+                                                @else
+                                                    <i class="icofont icofont-check-circled text-success ml-1"></i>
+                                                @endif
+                                            </a>
                                         </li>
                                         <li class="nav-item">
                                             <a class="nav-link" data-toggle="tab" href="#keluarga1" role="tab">
-                                                Orang Tua</a>
+                                                Orang Tua
+                                                @if ($cntTab3 > 0)
+                                                    <span class="badge badge-danger ml-1">{{ $cntTab3 }}</span>
+                                                @else
+                                                    <i class="icofont icofont-check-circled text-success ml-1"></i>
+                                                @endif
+                                            </a>
                                         </li>
                                     </ul>
                                     <!-- Tab panes -->
@@ -134,9 +196,13 @@
                                                                         Prodi</label>
                                                                     <select class="form-control form-control-sm col-md-9"
                                                                         name="mhs_jur_id" id="mhs_jur_id" readonly>
-                                                                        <option value="{{ $mhs->jurusan->jur_id }}">🏦
-                                                                            {{ $mhs->jurusan->jur_nama }}
-                                                                            ({{ $mhs->jurusan->jur_jenjang }})</option>
+                                                                        @if ($mhs->jurusan)
+                                                                            <option value="{{ $mhs->jurusan->jur_id }}">🏦
+                                                                                {{ $mhs->jurusan->jur_nama }}
+                                                                                ({{ $mhs->jurusan->jur_jenjang }})</option>
+                                                                        @else
+                                                                            <option value="">Belum Ditetapkan</option>
+                                                                        @endif
                                                                     </select>
                                                                 </div>
                                                                 <div class="row form-group">
@@ -144,10 +210,13 @@
                                                                         class="col-md-3">Pembimbing Akademik (PA)</label>
                                                                     <select class="form-control form-control-sm col-md-9"
                                                                         name="mhs_dosen_id" id="mhs_dosen_id" readonly>
-                                                                        <option value="{{ $mhs->pembimbing->ds_id }}">
-                                                                            {{ $mhs->pembimbing->ds_nama }},
-                                                                            {{ $mhs->pembimbing->ds_gelar }}
-                                                                        </option>
+                                                                        @if ($mhs->pembimbing)
+                                                                            <option value="{{ $mhs->pembimbing->ds_id }}">
+                                                                                {{ $mhs->pembimbing->ds_nama }}{{ $mhs->pembimbing->ds_gelar ? ', ' . $mhs->pembimbing->ds_gelar : '' }}
+                                                                            </option>
+                                                                        @else
+                                                                            <option value="">Belum Ditetapkan</option>
+                                                                        @endif
                                                                     </select>
                                                                 </div>
                                                                 <div class="row form-group">
@@ -303,6 +372,7 @@
                                                                 class="col-md-3 req">Kewarganegaraan</label>
                                                             <select class="form-control form-control-sm col-md-9"
                                                                 name="mhs_wn" id="mhs_wn" required>
+                                                                <option value="">-- Pilih --</option>
                                                                 <option value="Indonesia">Indonesia</option>
                                                                 <option value="Asing">Asing</option>
                                                             </select>
@@ -312,70 +382,74 @@
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_nik" id="mhs_nik"
-                                                                value="{{ $mhs->mhs_nik }}" required>
+                                                                value="{{ $cleanInputVal($mhs->mhs_nik) }}" required>
                                                         </div>
                                                         <div class="row form-group">
                                                             <label for="" class="col-md-3 req">NISN</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_nisn" id="mhs_nisn"
-                                                                value="{{ $mhs->mhs_nisn }}" required>
+                                                                value="{{ $cleanInputVal($mhs->mhs_nisn) }}" required>
                                                         </div>
                                                         <div class="row form-group">
                                                             <label for="" class="col-md-3">NPWP</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_npwp" id="mhs_npwp"
-                                                                value="{{ $mhs->mhs_npwp }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_npwp) }}">
                                                         </div>
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Alamat</label>
+                                                            <label for="" class="col-md-3 req">Alamat</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_alamat" id="mhs_alamat"
-                                                                value="{{ $mhs->mhs_alamat }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_alamat) }}" required>
                                                         </div>
                                                         <div class="row form-group">
                                                             <label for="" class="col-md-3">Dusun</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_dusun" id="mhs_dusun"
-                                                                value="{{ $mhs->mhs_dusun }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_dusun) }}">
                                                         </div>
                                                         <div class="row form-group">
                                                             <label for="" class="col-md-3">RT</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_rt" id="mhs_rt"
-                                                                value="{{ $mhs->mhs_rt }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_rt) }}">
                                                         </div>
                                                         <div class="row form-group">
                                                             <label for="" class="col-md-3">RW</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_rw" id="mhs_rw"
-                                                                value="{{ $mhs->mhs_rw }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_rw) }}">
                                                         </div>
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Kelurahan /
+                                                            <label for="" class="col-md-3 req">Kelurahan /
                                                                 Desa</label>
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_kelurahan" id="mhs_kelurahan"
-                                                                value="{{ $mhs->mhs_kelurahan }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_kelurahan) }}" required>
                                                         </div>
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Kecamatan</label>
+                                                            <label for="" class="col-md-3 req">Kecamatan</label>
                                                             <div class="col-md-9" style="padding: 0 !important">
                                                                 <table style="width: 100%">
                                                                     <tr>
                                                                         <td>
                                                                             <select class="form-control"
-                                                                                name="mhs_kecamatan" id="mhs_kecamatan">
-                                                                                <option value="{{ @$mhs->mhs_kecamatan }}"
-                                                                                    selected="selected">
-                                                                                    {{ @$mhs->kecamatan->kec_nama . ' - ' . @$mhs->kecamatan->kec_kabkota }}
-                                                                                </option>
+                                                                                name="mhs_kecamatan" id="mhs_kecamatan" required>
+                                                                                @if (!empty($mhs->mhs_kecamatan) && $mhs->kecamatan)
+                                                                                    <option value="{{ $mhs->mhs_kecamatan }}"
+                                                                                        selected="selected">
+                                                                                        {{ $mhs->kecamatan->kec_nama . ' - ' . $mhs->kecamatan->kec_kabkota }}
+                                                                                    </option>
+                                                                                @else
+                                                                                    <option value="">-- Ketik minimal 3 huruf nama kecamatan --</option>
+                                                                                @endif
                                                                             </select>
                                                                         </td>
                                                                     </tr>
@@ -387,12 +461,12 @@
                                                             <input type="text"
                                                                 class="col-md-9 form-control form-control-sm"
                                                                 name="mhs_kode_pos" id="mhs_kode_pos"
-                                                                value="{{ $mhs->mhs_kode_pos }}">
+                                                                value="{{ $cleanInputVal($mhs->mhs_kode_pos) }}">
                                                         </div>
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Penerima KPS</label>
+                                                            <label for="" class="col-md-3 req">Penerima KPS</label>
                                                             <select class="form-control form-control-sm col-md-9"
-                                                                name="mhs_kps" id="mhs_kps">
+                                                                name="mhs_kps" id="mhs_kps" onchange="toggleKpsNo()" required>
                                                                 <option value="">-- Pilih --</option>
                                                                 <option value="Ya">Ya</option>
                                                                 <option value="Tidak">Tidak</option>
@@ -400,34 +474,38 @@
                                                         </div>
 
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">No KPS</label>
+                                                            <label for="" id="lbl_kps_no" class="col-md-3">No KPS <span id="star_kps_no" class="text-danger" style="display: none;">*</span></label>
                                                             <input type="text"
                                                                 class="form-control form-control-sm col-md-9"
                                                                 name="mhs_kps_no" id="mhs_kps_no"
-                                                                value="{{ $mhs->mhs_kps_no }}" required>
+                                                                placeholder="Kosongkan jika bukan penerima KPS"
+                                                                value="{{ $cleanInputVal($mhs->mhs_kps_no) }}">
                                                         </div>
 
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Jenis Tinggal</label>
+                                                            <label for="" class="col-md-3 req">Jenis Tinggal</label>
                                                             <select class="form-control form-control-sm col-md-9"
-                                                                name="mhs_jenis_tinggal" id="mhs_jenis_tinggal">
+                                                                name="mhs_jenis_tinggal" id="mhs_jenis_tinggal" required>
                                                                 <option value="">-- Pilih --</option>
-                                                                <option value="Sendiri">Sendiri</option>
-                                                                <option value="Bersama Orang Tua">Bersama Orang Tua
-                                                                </option>
+                                                                <option value="Bersama Orang Tua">Bersama Orang Tua</option>
+                                                                <option value="Wali">Wali</option>
+                                                                <option value="Sendiri">Sendiri / Kost</option>
+                                                                <option value="Asrama">Asrama</option>
+                                                                <option value="Panti Asuhan">Panti Asuhan</option>
+                                                                <option value="Lainnya">Lainnya</option>
                                                             </select>
                                                         </div>
                                                         <div class="row form-group">
-                                                            <label for="" class="col-md-3">Alat
+                                                            <label for="" class="col-md-3 req">Alat
                                                                 Transportasi</label>
                                                             <select class="form-control form-control-sm col-md-9"
-                                                                name="mhs_transportasi" id="mhs_transportasi">
+                                                                name="mhs_transportasi" id="mhs_transportasi" required>
                                                                 <option value="">-- Pilih --</option>
-                                                                <option value="Tidak Ada">Tidak Ada</option>
+                                                                <option value="Tidak Ada">Tidak Ada / Jalan Kaki</option>
                                                                 <option value="Sepeda">Sepeda</option>
                                                                 <option value="Sepeda Motor">Sepeda Motor</option>
                                                                 <option value="Mobil">Mobil</option>
-                                                                <option value="Lainnya">Lainnya</option>
+                                                                <option value="Lainnya">Lainnya / Angkutan Umum</option>
                                                             </select>
                                                         </div>
 
@@ -455,13 +533,13 @@
                                                                 <label for="">NIK</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ayah_nik" id="mhs_ayah_nik"
-                                                                    value="{{ $mhs->mhs_ayah_nik }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ayah_nik) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
-                                                                <label for="">Nama</label>
+                                                                <label for="" class="req">Nama</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ayah_nama" id="mhs_ayah_nama"
-                                                                    value="{{ $mhs->mhs_ayah_nama }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ayah_nama) }}" required>
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Tanggal Lahir</label>
@@ -473,20 +551,20 @@
                                                                 <label for="">Pendidikan</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ayah_pendidikan" id="mhs_ayah_pendidikan"
-                                                                    value="{{ $mhs->mhs_ayah_pendidikan }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ayah_pendidikan) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Pekerjaan</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ayah_pekerjaan" id="mhs_ayah_pekerjaan"
-                                                                    value="{{ $mhs->mhs_ayah_pekerjaan }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ayah_pekerjaan) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Penghasilan</label>
                                                                 <input type="number" step="any"
                                                                     class="form-control form-control-sm"
                                                                     name="mhs_ayah_penghasilan" id="mhs_ayah_penghasilan"
-                                                                    value="{{ $mhs->mhs_ayah_penghasilan }}">
+                                                                    value="{{ $cleanNumVal($mhs->mhs_ayah_penghasilan) }}">
                                                             </div>
                                                         </div>
                                                     </div>
@@ -499,13 +577,13 @@
                                                                 <label for="">NIK</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ibu_nik" id="mhs_ibu_nik"
-                                                                    value="{{ $mhs->mhs_ibu_nik }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ibu_nik) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
-                                                                <label for="">Nama</label>
+                                                                <label for="" class="req">Nama</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ibu_nama" id="mhs_ibu_nama"
-                                                                    value="{{ $mhs->mhs_ibu_nama }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ibu_nama) }}" required>
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Tanggal Lahir</label>
@@ -517,20 +595,20 @@
                                                                 <label for="">Pendidikan</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ibu_pendidikan" id="mhs_ibu_pendidikan"
-                                                                    value="{{ $mhs->mhs_ibu_pendidikan }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ibu_pendidikan) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Pekerjaan</label>
                                                                 <input type="text" class="form-control form-control-sm"
                                                                     name="mhs_ibu_pekerjaan" id="mhs_ibu_pekerjaan"
-                                                                    value="{{ $mhs->mhs_ibu_pekerjaan }}">
+                                                                    value="{{ $cleanInputVal($mhs->mhs_ibu_pekerjaan) }}">
                                                             </div>
                                                             <div class="form-group col-md-12">
                                                                 <label for="">Penghasilan</label>
                                                                 <input type="number" step="any"
                                                                     class="form-control form-control-sm"
                                                                     name="mhs_ibu_penghasilan" id="mhs_ibu_penghasilan"
-                                                                    value="{{ $mhs->mhs_ibu_penghasilan }}">
+                                                                    value="{{ $cleanNumVal($mhs->mhs_ibu_penghasilan) }}">
                                                             </div>
                                                         </div>
                                                     </div>
@@ -605,29 +683,41 @@
         @endif
 
         let kunciData = {{ $mhs->mhs_kunci_data }};
+        const isBiodataComplete = @json($isBiodataComplete);
+        const missingFlatList = @json($missingFlat);
+
+        function toggleKpsNo() {
+            let isYa = ($('#mhs_kps').val() === 'Ya');
+            if (isYa) {
+                $('#star_kps_no').show();
+                $('#mhs_kps_no').prop('required', true).attr('placeholder', 'Masukkan Nomor KPS (Wajib)');
+            } else {
+                $('#star_kps_no').hide();
+                $('#mhs_kps_no').prop('required', false).attr('placeholder', 'Kosongkan jika bukan penerima KPS');
+            }
+        }
 
         $(document).ready(function() {
-            // $('.select2').select2();
-            $('#mhs_jk').val("{{ $mhs->mhs_jk }}");
-            $('#mhs_agama').val("{{ $mhs->mhs_agama }}");
+            $('#mhs_jk').val("{{ $cleanInputVal($mhs->mhs_jk) ?: 'Perempuan' }}");
+            $('#mhs_agama').val("{{ $cleanInputVal($mhs->mhs_agama) }}");
 
-            $('#mhs_wn').val("{{ $mhs->mhs_wn }}");
-            $('#mhs_kps').val("{{ $mhs->mhs_kps }}");
-            $('#mhs_jenis_tinggal').val("{{ $mhs->mhs_jenis_tinggal }}");
-            $('#mhs_transportasi').val("{{ $mhs->mhs_transportasi }}");
+            $('#mhs_wn').val("{{ $cleanInputVal($mhs->mhs_wn) ?: 'Indonesia' }}");
+            $('#mhs_kps').val("{{ $cleanInputVal($mhs->mhs_kps) }}");
+            $('#mhs_jenis_tinggal').val("{{ $cleanInputVal($mhs->mhs_jenis_tinggal) }}");
+            $('#mhs_transportasi').val("{{ $cleanInputVal($mhs->mhs_transportasi) }}");
 
-            $('#mhs_kelurahan').val("{{ $mhs->mhs_kelurahan }}");
+            $('#mhs_kelurahan').val("{{ $cleanInputVal($mhs->mhs_kelurahan) }}");
             $('#mhs_kelurahan').trigger('change');
-            //NEW
-            $('#mhs_jalur_daftar').val("{{ $mhs->mhs_jalur_daftar }}");
-            $('#mhs_jenis_daftar').val("{{ $mhs->mhs_jenis_daftar }}");
-            $('#mhs_jenis_biaya').val("{{ $mhs->mhs_jenis_biaya }}");
+            $('#mhs_jalur_daftar').val("{{ $cleanInputVal($mhs->mhs_jalur_daftar) }}");
+            $('#mhs_jenis_daftar').val("{{ $cleanInputVal($mhs->mhs_jenis_daftar) }}");
+            $('#mhs_jenis_biaya').val("{{ $cleanInputVal($mhs->mhs_jenis_biaya) }}");
+            toggleKpsNo();
             initKecamatan();
         });
 
         function initKecamatan() {
             $('#mhs_kecamatan').select2({
-                placeholder: 'Cari...',
+                placeholder: 'Cari kecamatan (ketik min. 3 huruf)...',
                 minimumInputLength: 3,
                 ajax: {
                     url: "{{ route('data.kecamatan.cari') }}",
@@ -653,6 +743,10 @@
         }
 
         function initKunci() {
+            if (!isBiodataComplete) {
+                alertWarning("Biodata belum dapat dikunci! Mohon lengkapi terlebih dahulu kolom bertanda bintang (*) berikut:\n• " + missingFlatList.join("\n• "));
+                return;
+            }
             swal({
                     title: "Kunci Data ?",
                     text: "Setelah dikunci data anda tidak dapat diubah. Pastikan data anda sudah terisi dengan baik dan benar",

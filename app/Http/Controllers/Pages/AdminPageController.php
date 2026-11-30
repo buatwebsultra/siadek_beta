@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pages;
 
 use App\Helpers\Adr;
+use App\Helpers\KrsHelper;
 use App\Helpers\NilaiHelper;
 use App\Http\Controllers\Controller;
 use App\Models\{
@@ -48,14 +49,33 @@ class AdminPageController extends Controller
         $data['countDosen'] = Adr::getDosenProdi();
 
         $data['mhs_by_sts'] = Adr::dataMhsBySts();
-        // dd($data['mhs_by_sts']);
+        $data['mhsBelumLengkapAktif'] = Mahasiswa::where('mhs_status', 1)->incompleteBiodata()->count();
+        $data['mhsBelumLengkapTotal'] = Mahasiswa::incompleteBiodata()->count();
+        $jursAll = Jurusan::orderBy('jur_jenjang', 'ASC')->orderBy('jur_nama', 'ASC')->get();
+        $rekapIncompleteProdi = [];
+        foreach ($jursAll as $j) {
+            $cntAktif = Mahasiswa::where('mhs_jur_id', $j->jur_id)->where('mhs_status', 1)->incompleteBiodata()->count();
+            $cntTotal = Mahasiswa::where('mhs_jur_id', $j->jur_id)->incompleteBiodata()->count();
+            $rekapIncompleteProdi[] = [
+                'jur_id' => $j->jur_id,
+                'prodi' => $j->jur_nama . ' (' . $j->jur_jenjang . ')',
+                'aktif' => $cntAktif,
+                'total' => $cntTotal,
+            ];
+        }
+        $data['rekapIncompleteProdi'] = $rekapIncompleteProdi;
+        $data['monKrs'] = KrsHelper::getMonitoringKrs(KrsHelper::getCurrentTa(), 'all');
 
         return view('admin.index', $data);
     }
 
     public function tahunAjar()
     {
-        return view('admin.ta');
+        KrsHelper::ensureMaxSksColumn();
+        $data['jurusans'] = Jurusan::orderBy('jur_jenjang', 'ASC')
+            ->orderBy('jur_nama', 'ASC')
+            ->get();
+        return view('admin.ta', $data);
     }
 
     // public function fakultas()
@@ -106,6 +126,8 @@ class AdminPageController extends Controller
         $data['agama'] = Agama::orderBy('agm_id', 'ASC')->get();
         $data['tas'] = TahunAjar::orderBy('ta_kode', 'DESC')->get();
         $data['stsMahasiswa'] = Adr::$stsMahasiswa;
+        $data['incompleteAktifCount'] = Mahasiswa::where('mhs_status', 1)->incompleteBiodata()->count();
+        $data['incompleteTotalCount'] = Mahasiswa::incompleteBiodata()->count();
         return view('admin.mahasiswa', $data);
     }
 
@@ -196,6 +218,11 @@ class AdminPageController extends Controller
             ->orderBy('jur_nama', 'ASC')
             ->get();
         $data['tas'] = TahunAjar::orderBy('ta_kode', 'DESC')->get();
+        $data['angkatans'] = Mahasiswa::select('mhs_angkatan')
+            ->whereNotNull('mhs_angkatan')
+            ->distinct()
+            ->orderBy('mhs_angkatan', 'DESC')
+            ->pluck('mhs_angkatan');
         return view('pages.laporan', $data);
     }
 
@@ -207,6 +234,11 @@ class AdminPageController extends Controller
             ->get()
             ->sortByDesc('ta.ta_kode');
         return view('admin.jadwal_pen', $data);
+    }
+
+    public function auditLog()
+    {
+        return view('admin.audit_log');
     }
 
     // public function tess()

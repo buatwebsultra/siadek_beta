@@ -1,3 +1,8 @@
+@php
+    $isPassLocked = (bool) session('force_change_password', false);
+    $mhsAuth = Auth::guard('student')->user();
+    $taCfgMenu = \App\Helpers\SkripsiHelper::getConfigByJurusan($mhsAuth ? $mhsAuth->jurusan : null);
+@endphp
 <div class="pcoded-inner-navbar main-menu">
 
     <div class="pcoded-navigatio-lavel">Mahasiswa</div>
@@ -6,35 +11,42 @@
         <li class="" id="mn1">
             <a href="{{ route('student') }}">
                 <span class="pcoded-micon"><i class="icofont icofont-ui-home text-primary"></i></span>
-                <span class="pcoded-mtext">Dashboard</span>
+                <span class="pcoded-mtext">Dashboard {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
             </a>
         </li>
 
         <li class="" id="mn2">
             <a href="{{ route('student.krs') }}">
                 <span class="pcoded-micon"><i class="icofont icofont-hat-alt text-primary"></i></span>
-                <span class="pcoded-mtext">KRS</span>
+                <span class="pcoded-mtext">KRS {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
             </a>
         </li>
 
         <li class="" id="mn3">
             <a href="{{ route('student.khs') }}">
                 <span class="pcoded-micon"><i class="icofont icofont-medal text-primary"></i></span>
-                <span class="pcoded-mtext">KHS</span>
+                <span class="pcoded-mtext">KHS {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
             </a>
         </li>
 
         <li class="" id="mn6">
             <a href="{{ route('student.ukt') }}">
                 <span class="pcoded-micon"><i class="icofont icofont-clip-board text-primary"></i></span>
-                <span class="pcoded-mtext">Pembayaran UKT</span>
+                <span class="pcoded-mtext">Pembayaran UKT {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
+            </a>
+        </li>
+
+        <li class="" id="mn-skripsi">
+            <a href="{{ route('student.skripsi') }}">
+                <span class="pcoded-micon"><i class="icofont icofont-graduate-alt text-primary"></i></span>
+                <span class="pcoded-mtext">{{ $taCfgMenu['jenis_singkat'] === 'KTI' ? 'Tugas Akhir (KTI)' : ($taCfgMenu['jenis_singkat'] === 'COC' ? 'Continuity Of Care' : 'Skripsi') }} {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
             </a>
         </li>
 
         <li class="" id="mn4">
             <a href="{{ route('student.data-diri') }}">
                 <span class="pcoded-micon"><i class="icofont icofont-user-alt-5 text-primary"></i></span>
-                <span class="pcoded-mtext">Data Diri</span>
+                <span class="pcoded-mtext">Data Diri {!! $isPassLocked ? '<i class="icofont icofont-lock text-warning"></i>' : '' !!}</span>
             </a>
         </li>
 

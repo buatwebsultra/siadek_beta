@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdrProController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\BayarController;
 use App\Http\Controllers\ConfAppController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\NilaiController;
 use App\Http\Controllers\Pages\{AdminPageController, DosenPageController, MahasiswaPageController};
 use App\Http\Controllers\RuangController;
 use App\Http\Controllers\SetNilaiController;
+use App\Http\Controllers\SkripsiController;
 use App\Http\Controllers\TaController;
 use App\Http\Controllers\Tools\ExcelController;
 use App\Http\Controllers\Tools\LaporanController;
@@ -26,7 +28,7 @@ Route::get('/',  function(){
     return redirect('login');
 });
 
-Route::get('/tess',  [AdminPageController::class, 'tess'])->name('tess');
+// Route::get('/tess',  [AdminPageController::class, 'tess'])->name('tess');
 
 Route::get('/login',  [AuthController::class, 'viewLogin'])->name('login');
 
@@ -58,6 +60,12 @@ Route::middleware('auth:admin,lecturer,student')->group(function () {
         Route::get('/krs/{kode?}',  [KrsController::class, 'print'])->name('print.krs');
         Route::get('/khs/{kode?}',  [NilaiController::class, 'print'])->name('print.khs');
         Route::get('/transkrip/{kode?}',  [NilaiController::class, 'transkrip'])->name('print.transkrip');
+        Route::get('/skripsi-sk/{id}',  [SkripsiController::class, 'printSk'])->name('print.skripsi.sk');
+        Route::get('/skripsi-sk-penguji/{id}',  [SkripsiController::class, 'printSkPenguji'])->name('print.skripsi.sk-penguji');
+        Route::get('/skripsi-persetujuan/{id}',  [SkripsiController::class, 'printPersetujuan'])->name('print.skripsi.persetujuan');
+        Route::get('/skripsi-nilai/{id}',  [SkripsiController::class, 'printNilai'])->name('print.skripsi.nilai');
+        Route::get('/skripsi-kartu/{id}',  [SkripsiController::class, 'printKartu'])->name('print.skripsi.kartu');
+        Route::get('/skripsi-berita-acara/{id}',  [SkripsiController::class, 'printBeritaAcara'])->name('print.skripsi.berita-acara');
     });
 });
 
@@ -87,6 +95,12 @@ Route::middleware('auth:lecturer')->group(function () {
         Route::post('/import/penilaian',  [ExcelController::class, 'importPenilaian'])->name('lecturer.import.penilaian');
         Route::get('/unduh/hasil-penilaian/{param}',  [ExcelController::class, 'unduhHasilPenilaian'])->name('lecturer.unduh.hasil-penilaian');
 
+        Route::get('/skripsi',  [SkripsiController::class, 'lecturerIndex'])->name('lecturer.skripsi');
+        Route::get('/skripsi/detail/{id}',  [SkripsiController::class, 'lecturerDetail'])->name('lecturer.skripsi.detail');
+        Route::post('/skripsi/bimbingan/respon',  [SkripsiController::class, 'responBimbingan'])->name('lecturer.skripsi.bimbingan.respon');
+        Route::post('/skripsi/acc',  [SkripsiController::class, 'updateAccDosen'])->name('lecturer.skripsi.acc');
+        Route::post('/skripsi/nilai',  [SkripsiController::class, 'simpanNilaiDosen'])->name('lecturer.skripsi.nilai');
+
         Route::middleware('CheckLevel:1')->group(function () {
             Route::prefix('/lead')->group(function () {
                 Route::get('/dosen',  [DosenPageController::class, 'dosen'])->name('lead.dosen');
@@ -100,6 +114,7 @@ Route::middleware('auth:lecturer')->group(function () {
                 Route::get('/statistik-mahasiswa',  [DosenPageController::class, 'stsMhs'])->name('lead.sts-mhs');
                 // Route::get('/jadwal-penilaian',  [DosenPageController::class, 'jadwalPen'])->name('lead.jadwal-pen');
                 Route::get('/laporan',  [DosenPageController::class, 'laporan'])->name('lead.laporan');
+                Route::get('/skripsi',  [SkripsiController::class, 'adminIndex'])->name('lead.skripsi');
             });
         });
     });
@@ -125,6 +140,13 @@ Route::middleware('auth:student')->group(function () {
         Route::post('/ukt/delete',  [BayarController::class, 'delete'])->name('student.ukt.delete');
 
         Route::post('/kunci/data-diri',  [MahasiswaController::class, 'KunciBiodata'])->name('student.kunci.data-diri');
+
+        Route::get('/skripsi',  [SkripsiController::class, 'studentIndex'])->name('student.skripsi');
+        Route::post('/skripsi/store',  [SkripsiController::class, 'storePengajuan'])->name('student.skripsi.store');
+        Route::post('/skripsi/cek-kemiripan',  [SkripsiController::class, 'cekKemiripan'])->name('student.skripsi.cek-kemiripan');
+        Route::post('/skripsi/bimbingan/store',  [SkripsiController::class, 'storeBimbingan'])->name('student.skripsi.bimbingan.store');
+        Route::post('/skripsi/bimbingan/delete',  [SkripsiController::class, 'deleteBimbingan'])->name('student.skripsi.bimbingan.delete');
+        Route::post('/skripsi/daftar-sidang',  [SkripsiController::class, 'daftarSidang'])->name('student.skripsi.daftar-sidang');
     });
 
 });
@@ -152,6 +174,7 @@ Route::middleware(['auth:admin,lecturer', 'CheckLevel:1'])->group(function () {
         Route::get('/dosen/cari/{jur_id?}',  [DosenController::class, 'cariDosen'])->name('pro.dosen.cari');
 
         Route::post('/set-penilaian/update',  [SetNilaiController::class, 'update'])->name('pro.set-penilaian.update');
+        Route::post('/krs/max-sks',  [KrsController::class, 'updateMaxSks'])->name('pro.krs.max-sks');
         Route::post('/penilaian/reset',  [NilaiController::class, 'reset'])->name('pro.penilaian.reset');
 
         Route::get('/jadwal-pen/get/{id?}',  [WaktuController::class, 'get'])->name('pro.jadwal-pen.get');
@@ -164,11 +187,24 @@ Route::middleware(['auth:admin,lecturer', 'CheckLevel:1'])->group(function () {
 
         Route::post('/mahasiswa/export-data',  [ExcelController::class, 'dataMahasiswa'])->name('pro.mahasiswa.export-data');
 
+        Route::get('/skripsi/data',  [SkripsiController::class, 'data'])->name('data.skripsi');
+        Route::get('/skripsi/get/{id?}',  [SkripsiController::class, 'get'])->name('pro.skripsi.get');
+        Route::post('/skripsi/store-admin',  [SkripsiController::class, 'storeByAdmin'])->name('pro.skripsi.store-admin');
+        Route::post('/skripsi/sync-krs',  [SkripsiController::class, 'syncFromKrs'])->name('pro.skripsi.sync-krs');
+        Route::post('/skripsi/verifikasi',  [SkripsiController::class, 'verifikasiJudul'])->name('pro.skripsi.verifikasi');
+        Route::post('/skripsi/jadwal',  [SkripsiController::class, 'aturJadwalSidang'])->name('pro.skripsi.jadwal');
+        Route::post('/skripsi/delete',  [SkripsiController::class, 'delete'])->name('pro.skripsi.delete');
+        Route::post('/skripsi/cetak-sk-kolektif',  [SkripsiController::class, 'printSkKolektif'])->name('pro.skripsi.cetak-sk-kolektif');
+        Route::post('/skripsi/save-ttd',  [SkripsiController::class, 'saveSignatory'])->name('pro.skripsi.save-ttd');
+        Route::get('/skripsi/rekap-dosen',  [SkripsiController::class, 'rekapDosen'])->name('pro.skripsi.rekap-dosen');
+        Route::get('/skripsi/export-excel',  [SkripsiController::class, 'exportExcel'])->name('pro.skripsi.export-excel');
+
     });
 });
 
 Route::middleware('auth:admin')->group(function () {
     Route::prefix('/admin')->group(function () {
+        Route::get('/skripsi',  [SkripsiController::class, 'adminIndex'])->name('admin.skripsi');
         Route::get('/',  [AdminPageController::class, 'index'])->name('admin');
         Route::get('/tahun-ajaran',  [AdminPageController::class, 'tahunAjar'])->name('admin.tahun-ajaran');
         // Route::get('/fakultas',  [AdminPageController::class, 'fakultas'])->name('admin.fakultas');
@@ -214,5 +250,8 @@ Route::middleware('auth:admin')->group(function () {
         Route::post('/mhs-status/sync',  [AdrProController::class, 'syncStatusMhs'])->name('admin.mhs-status.sync');
 
         Route::post('/laporan/ukt',  [LaporanController::class, 'laporanUkt'])->name('admin.laporan.ukt');
+
+        Route::get('/audit-log',  [AdminPageController::class, 'auditLog'])->name('admin.audit-log');
+        Route::get('/data/audit-log',  [AuditLogController::class, 'data'])->name('data.audit-log');
     });
 });

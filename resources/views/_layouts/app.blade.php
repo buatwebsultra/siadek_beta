@@ -289,6 +289,14 @@
                 alertError(@json(session('error')));
             @endif
 
+            @if (session('info'))
+                alertInfo(@json(session('info')));
+            @endif
+
+            @if (session('warning'))
+                alertWarning(@json(session('warning')));
+            @endif
+
             $('.req').append(` <span class="text-danger">*</span>`);
             $('.modal').attr('data-backdrop', "static")
         });
@@ -352,6 +360,24 @@
 
         function alertError(msg) {
             swal("Gagal!", msg, "error");
+        }
+
+        function alertInfo(msg) {
+            swal({
+                title: "Selamat Datang!",
+                text: msg,
+                type: "info",
+                confirmButtonText: "Mengerti, Ganti Password"
+            });
+        }
+
+        function alertWarning(msg) {
+            swal({
+                title: "Perhatian",
+                text: msg,
+                type: "warning",
+                confirmButtonText: "Mengerti"
+            });
         }
 
         function initDelete(fungsi, id) {

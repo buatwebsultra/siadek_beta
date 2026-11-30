@@ -35,6 +35,16 @@
 
         <div class="page-body">
             <div class="row">
+                @if (($incompleteAktifCount ?? 0) > 0 || ($incompleteTotalCount ?? 0) > 0)
+                    <div class="col-md-12">
+                        <div class="alert alert-warning icons-alert m-b-15" style="border-left: 5px solid #fe9365;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-warning-alt"></i> Perhatian Kelengkapan Data Wajib (*):</strong>
+                                Terdapat <strong>{{ $incompleteAktifCount ?? 0 }} mahasiswa aktif</strong> (total <strong>{{ $incompleteTotalCount ?? 0 }} mahasiswa</strong>) yang belum melengkapi kolom bertanda bintang (*) pada Detail Mahasiswa. Arahkan kursor pada label merah <em>Belum Lengkap</em> di kolom Nama atau klik menu <strong>Detail</strong> untuk melihat rincian kolom yang kosong.
+                            </p>
+                        </div>
+                    </div>
+                @endif
                 <div class="col-md-4">
                     <div class="card bg-c-blue order-card">
                         <div class="card-block">
@@ -61,12 +71,22 @@
                         <div class="card-block">
                             <div class="row">
                                 @if ($guard == 'admin')
-                                    <div class="col-md-12">
+                                    <div class="col-md-6">
                                         <div class="form-group">
                                             @include('_komponen.form_pilih_jurusan', $jurusan)
                                         </div>
                                     </div>
                                 @endif
+                                <div class="{{ $guard == 'admin' ? 'col-md-6' : 'col-md-12' }}">
+                                    <div class="form-group">
+                                        <label class="f-w-600">Filter Kelengkapan Biodata Wajib (*)</label>
+                                        <select id="filter_kelengkapan" class="form-control" onchange="ubahFilterKelengkapan()">
+                                            <option value="all">-- Semua Mahasiswa --</option>
+                                            <option value="incomplete_aktif" {{ request('filter') === 'incomplete_aktif' ? 'selected' : '' }}>Belum Lengkap Kolom (*) — Mahasiswa Aktif</option>
+                                            <option value="incomplete" {{ request('filter') === 'incomplete' ? 'selected' : '' }}>Belum Lengkap Kolom (*) — Semua Status</option>
+                                        </select>
+                                    </div>
+                                </div>
                                 <div class="col-md-6 mb-3">
                                     <button type="button" onclick="initAdd()"
                                         class="btn btn-sm btn-success btn-outline-success"><i
@@ -346,7 +366,7 @@
 @include('_lib.select2')
 @section('script')
     <script type="text/javascript">
-        let localJurusanID = 'all';
+        let localJurusanID = '{{ ($guard == "admin" && request("jur_id")) ? request("jur_id") : "all" }}';
         @if ($guard == 'admin')
             $('#mn5').addClass('active');
         @else
@@ -359,6 +379,11 @@
 
         $(document).ready(function() {
             // hideSidebar();
+            @if ($guard == 'admin' && request('jur_id'))
+                if ($('#jur_pilih').length) {
+                    $('#jur_pilih').val('{{ request("jur_id") }}').trigger('change.select2');
+                }
+            @endif
             $('#mhs_jur_id').select2({
                 dropdownParent: $("#modal_add")
             });
@@ -368,12 +393,13 @@
         });
 
         function initTable() {
+            let kelengkapanVal = $('#filter_kelengkapan').val() || 'all';
             $('#tbl1').DataTable({
                 ordering: true,
                 responsive: false,
                 processing: true,
                 serverSide: false,
-                ajax: "{{ route('data.mahasiswa') }}/" + localJurusanID,
+                ajax: "{{ route('data.mahasiswa') }}/" + localJurusanID + "?kelengkapan=" + encodeURIComponent(kelengkapanVal),
                 columns: [{
                         data: 'DT_RowIndex',
                         name: 'DT_RowIndex',
@@ -494,9 +520,13 @@
             // $('#mhs_dosen_id').val(data.mhs_dosen_id);
             // $('#mhs_dosen_id').trigger('change');
 
-            let vall =
-                `<option value="${data.mhs_dosen_id}" selected="selected">${data.pembimbing.ds_nama}, ${data.pembimbing.ds_gelar} (${data.pembimbing.ds_nip})</option>`;
-            $('#mhs_dosen_id').html(vall);
+            if (data.pembimbing) {
+                let vall =
+                    `<option value="${data.mhs_dosen_id}" selected="selected">${data.pembimbing.ds_nama}, ${data.pembimbing.ds_gelar || ''} (${data.pembimbing.ds_nip || '-'})</option>`;
+                $('#mhs_dosen_id').html(vall);
+            } else {
+                $('#mhs_dosen_id').html('<option value="">-- Pilih --</option>');
+            }
         }
 
         $('#form-mhs').on('submit', async function(e) {
@@ -541,6 +571,11 @@
 
         async function initPilihJurusan(ob) {
             localJurusanID = $(ob).val();
+            await $('#tbl1').DataTable().destroy();
+            initTable();
+        }
+
+        async function ubahFilterKelengkapan() {
             await $('#tbl1').DataTable().destroy();
             initTable();
         }

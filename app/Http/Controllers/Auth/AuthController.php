@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Helpers\PasswordPolicy;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
@@ -55,6 +56,15 @@ class AuthController extends Controller
                     $request->session()->regenerate();
                     session()->put('menu', 'menu_mhs');
                     session()->put('nama', $cekMhs->mhs_nama);
+
+                    if (PasswordPolicy::needsPasswordChange($cekMhs, $request->password)) {
+                        session()->put('force_change_password', true);
+                        return redirect()
+                            ->route('student.akun')
+                            ->with('info', 'Login berhasil! Demi keamanan akun akademik Anda, silakan buat password baru (minimal 18 karakter) terlebih dahulu sebelum mengakses menu lainnya.');
+                    }
+
+                    session()->put('force_change_password', false);
                     return redirect()->intended('/student');
                 }
             } else {
@@ -65,6 +75,15 @@ class AuthController extends Controller
                         session()->put('menu', 'menu_dosen');
                         session()->put('nama', $cekDosen->ds_nama);
                         session()->put('jur_id', $cekDosen->ds_jur_id);
+
+                        if (PasswordPolicy::needsPasswordChange($cekDosen, $request->password)) {
+                            session()->put('force_change_password', true);
+                            return redirect()
+                                ->route('lecturer.akun')
+                                ->with('info', 'Login berhasil! Demi keamanan akun akademik Anda, silakan buat password baru (minimal 18 karakter) terlebih dahulu sebelum mengakses menu lainnya.');
+                        }
+
+                        session()->put('force_change_password', false);
                         return redirect()->intended('/lecturer');
                     }
                 } else {

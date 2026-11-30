@@ -51,7 +51,10 @@
                                 <div class="col-md-12 mb-3">
                                     <button type="button" onclick="initAdd()"
                                         class="btn btn-sm btn-success btn-outline-success btn-round"><i
-                                            class="icofont icofont-ui-add"></i> Tambah Data</button>
+                                            class="icofont icofont-ui-add"></i> Tambah Tahun Ajaran</button>
+                                    <button type="button" onclick="$('#modal_max_sks').modal('show')"
+                                        class="btn btn-sm btn-primary btn-round ml-1"><i
+                                            class="icofont icofont-hat-alt"></i> Atur Batas Maksimal SKS KRS</button>
                                 </div>
                                 <div class="col-md-12" style="overflow: auto">
                                     <table id="tbl1" class="table table-hover" style="font-size: 10pt">
@@ -103,6 +106,45 @@
                             data-dismiss="modal">Tutup</button>
                         <button type="submit" class="btn btn-info waves-effect btn-round"><i
                                 class="icofont icofont-save"></i> Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal_max_sks" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-md" role="document">
+            <div class="modal-content border-top-1">
+                <form action="{{ route('pro.krs.max-sks') }}" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="icofont icofont-hat-alt text-primary"></i> Pengaturan Batas Maksimal SKS KRS per Prodi</h5>
+                        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted m-b-10">Tentukan jumlah SKS maksimal yang diizinkan pada satu semester untuk setiap Program Studi:</p>
+                        <table class="table table-sm table-bordered">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th>Program Studi</th>
+                                    <th width="130" class="text-center">Maksimal SKS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($jurusans ?? [] as $jur)
+                                    <tr>
+                                        <td>{{ $jur->jur_nama }} ({{ $jur->jur_jenjang }})</td>
+                                        <td>
+                                            <input type="number" min="1" max="30" name="max_sks[{{ $jur->jur_id }}]" class="form-control form-control-sm text-center" value="{{ $jur->jur_max_sks ?? 24 }}" required>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default waves-effect btn-round" data-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary waves-effect btn-round"><i class="icofont icofont-save"></i> Simpan</button>
                     </div>
                 </form>
             </div>

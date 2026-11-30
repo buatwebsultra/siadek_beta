@@ -2,7 +2,7 @@
 
 namespace App\Helpers;
 
-use App\Models\{Krs, Mahasiswa, Nilai, SetNilai, User};
+use App\Models\{Krs, Mahasiswa, Matkul, Nilai, SetNilai, TahunAjar, User};
 use Illuminate\Support\Facades\Auth;
 
 class NilaiHelper
@@ -24,7 +24,19 @@ class NilaiHelper
         }
         self::$setNilai = $cekSet;
 
-        for ($i = 0; $i < @count($request->mhs_id); $i++) {
+        $perubahanList = [];
+        $totalDiperiksa = is_array($request->mhs_id) ? count($request->mhs_id) : 0;
+
+        for ($i = 0; $i < $totalDiperiksa; $i++) {
+            $oldKrs = Krs::where('krs_ta_id', $request->ta_id)
+                ->where('krs_matkul_id', $request->matkul_id)
+                ->where('krs_mhs_id', $request->mhs_id[$i])
+                ->with('mahasiswa')
+                ->first();
+
+            $oldAvg = $oldKrs ? (int) $oldKrs->krs_nilai_avg : 0;
+            $oldGrade = ($oldKrs && $oldKrs->krs_grade) ? $oldKrs->krs_grade : '-';
+
             self::updateOneRowKrs(
                 $request->krs_kehadiran[$i],
                 $request->krs_nilai_tugas[$i],
@@ -35,7 +47,43 @@ class NilaiHelper
                 $request->ta_id,
                 $request->matkul_id
             );
+
+            $newKrs = Krs::where('krs_ta_id', $request->ta_id)
+                ->where('krs_matkul_id', $request->matkul_id)
+                ->where('krs_mhs_id', $request->mhs_id[$i])
+                ->first();
+
+            $newAvg = $newKrs ? (int) $newKrs->krs_nilai_avg : 0;
+            $newGrade = ($newKrs && $newKrs->krs_grade) ? $newKrs->krs_grade : '-';
+
+            if ($oldAvg !== $newAvg || $oldGrade !== $newGrade) {
+                $nimMhs = ($oldKrs && $oldKrs->mahasiswa) ? $oldKrs->mahasiswa->mhs_nim : ('ID:' . $request->mhs_id[$i]);
+                $perubahanList[] = "{$nimMhs}: {$oldAvg} ({$oldGrade}) -> {$newAvg} ({$newGrade})";
+            }
         }
+
+        $mk = Matkul::find($request->matkul_id);
+        $ta = TahunAjar::find($request->ta_id);
+        $mkNama = $mk ? "{$mk->matkul_kode} - {$mk->matkul_nama}" : "ID {$request->matkul_id}";
+        $taKode = $ta ? $ta->ta_kode : "ID {$request->ta_id}";
+
+        $jmlBerubah = count($perubahanList);
+        $rincian = "Menyimpan penilaian pada MK {$mkNama} (TA {$taKode}) untuk {$totalDiperiksa} mahasiswa ({$jmlBerubah} nilai berubah).";
+        if ($jmlBerubah > 0) {
+            $sampleDiff = implode('; ', array_slice($perubahanList, 0, 8));
+            if ($jmlBerubah > 8) {
+                $sampleDiff .= '; ... (+' . ($jmlBerubah - 8) . ' lainnya)';
+            }
+            $rincian .= "\nPerubahan: " . $sampleDiff;
+        }
+
+        AuditLogHelper::log(
+            'PENILAIAN',
+            'UPDATE_NILAI_KRS',
+            "MK: {$mkNama} (TA {$taKode})",
+            $rincian
+        );
+
         return 1;
     }
 
@@ -140,7 +188,7 @@ class NilaiHelper
             $nilai_sks += $krs->matkul->matkul_sks;
         }
 
-        $nilai_ip = round($nilai_bobot / $nilai_sks, 2);
+        $nilai_ip = $nilai_sks > 0 ? round($nilai_bobot / $nilai_sks, 2) : 0;
 
         $nilaiMahasiswa->nilai_total = $nilai_total;
         $nilaiMahasiswa->nilai_bobot = $nilai_bobot;

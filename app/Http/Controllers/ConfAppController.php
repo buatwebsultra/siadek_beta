@@ -26,6 +26,10 @@ class ConfAppController extends Controller
 
     public function updateLogoIcon(Request $request)
     {
+        $request->validate([
+            'gbr' => 'required|mimes:jpeg,jpg,png,ico,svg,webp|max:2000',
+        ]);
+
         $app = App::find(1);
 
         $lokasi = 'komponen/assets/images/';

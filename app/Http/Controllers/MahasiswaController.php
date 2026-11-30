@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\Adr;
+use App\Helpers\AuditLogHelper;
+use App\Helpers\PasswordPolicy;
 use App\Models\{Mahasiswa, TahunAjar};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -55,7 +57,7 @@ class MahasiswaController extends Controller
         }
     }
 
-    public function data($id = 'all')
+    public function data($id = 'all', Request $request)
     {
         $guard = Auth::getDefaultDriver();
         $user = Auth::user();
@@ -74,12 +76,17 @@ class MahasiswaController extends Controller
             $level = $user->ds_level;
         }
 
+        if ($request->kelengkapan === 'incomplete') {
+            $data->incompleteBiodata();
+        } elseif ($request->kelengkapan === 'incomplete_aktif') {
+            $data->where('mhs_status', 1)->incompleteBiodata();
+        }
+
         $data
             ->orderBy('mhs_jur_id', 'ASC')
             ->orderBy('mhs_angkatan', 'DESC')
             ->orderBy('mhs_nama', 'ASC')
-            ->with(['jurusan'])
-            ->get();
+            ->with(['jurusan']);
 
         $stsMahasiswa = Adr::$stsMahasiswa;
         return DataTables::of($data)
@@ -88,11 +95,17 @@ class MahasiswaController extends Controller
                 $statusKunci = '';
                 if ($row->mhs_kunci_data == 1) {
                     $statusKunci =
-                        ' <label class="label label-primary" onclick="initBuka(' .
+                        ' <label class="label label-primary pointer" title="Biodata Terkunci (Klik untuk buka kunci)" onclick="initBuka(' .
                         $row->mhs_id .
                         ')"><i class="icofont icofont-ui-lock"></i></label>';
                 }
-                $raw = $row->mhs_nama . $statusKunci;
+                $missing = $row->getMissingRequiredFieldsFlat();
+                $badgeKelengkapan = '';
+                if (!empty($missing)) {
+                    $titleAttr = e('Kolom * belum lengkap: ' . implode(', ', $missing));
+                    $badgeKelengkapan = ' <br><span class="badge badge-danger" style="font-size: 7.5pt;" title="' . $titleAttr . '"><i class="icofont icofont-warning-alt"></i> Belum Lengkap (' . count($missing) . ' *)</span>';
+                }
+                $raw = e($row->mhs_nama) . $statusKunci . $badgeKelengkapan;
                 return $raw;
             })
             ->addColumn('status1', function ($row) use ($stsMahasiswa) {
@@ -164,6 +177,12 @@ class MahasiswaController extends Controller
                 'mhs_status' => $request->mhs_status
             ]);
             $mhs->_updateSemesterData();
+            AuditLogHelper::log(
+                'DATA_MAHASISWA',
+                'TAMBAH_MAHASISWA',
+                "Mahasiswa: {$mhs->mhs_nim} - {$mhs->mhs_nama}",
+                "Menambahkan data mahasiswa baru ({$mhs->mhs_nim} - {$mhs->mhs_nama}, Angkatan {$mhs->mhs_angkatan})."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Mahasiswa berhasil ditambahkan',
@@ -192,26 +211,42 @@ class MahasiswaController extends Controller
             }
 
             $data = [];
+            $requiredLabels = [];
             switch (@$request->update_tipe) {
                 case '1':
-                    $data = $request->only([
-                        'mhs_nama',
-                        'mhs_jk',
-                        'mhs_agama',
-                        'mhs_tgl_lahir',
-                        'mhs_tmpt_lahir',
-                        'mhs_tlp',
-                        'mhs_email',
-                        'mhs_jalur_daftar',
-                        'mhs_jenis_daftar',
-                        'mhs_jenis_biaya',
-                        'mhs_tgl_masuk'
-                    ]);
-                    if (@$request->isBiodata) {
+                    $requiredLabels = [
+                        'mhs_nama' => 'Nama',
+                        'mhs_jk' => 'Jenis Kelamin',
+                        'mhs_agama' => 'Agama',
+                        'mhs_tgl_lahir' => 'Tanggal Lahir',
+                        'mhs_tmpt_lahir' => 'Tempat Lahir',
+                        'mhs_tlp' => 'No Telepon',
+                        'mhs_email' => 'Email',
+                        'mhs_jalur_daftar' => 'Jalur Pendaftaran',
+                        'mhs_jenis_daftar' => 'Jenis Pendaftaran',
+                        'mhs_jenis_biaya' => 'Jenis Pembiayaan',
+                        'mhs_tgl_masuk' => 'Tanggal Masuk Kuliah',
+                    ];
+                    $data = $request->only(array_keys($requiredLabels));
+                    if (@$request->isBiodata && !Mahasiswa::isEmptyRequiredValue($request->mhs_nama)) {
                         session()->put('nama', $request->mhs_nama);
                     }
                     break;
                 case '2':
+                    $requiredLabels = [
+                        'mhs_wn' => 'Kewarganegaraan',
+                        'mhs_nik' => 'NIK',
+                        'mhs_nisn' => 'NISN',
+                        'mhs_alamat' => 'Alamat',
+                        'mhs_kelurahan' => 'Kelurahan / Desa',
+                        'mhs_kecamatan' => 'Kecamatan',
+                        'mhs_kps' => 'Penerima KPS',
+                        'mhs_jenis_tinggal' => 'Jenis Tinggal',
+                        'mhs_transportasi' => 'Alat Transportasi',
+                    ];
+                    if ($request->mhs_kps === 'Ya') {
+                        $requiredLabels['mhs_kps_no'] = 'No KPS';
+                    }
                     $data = $request->only([
                         'mhs_wn',
                         'mhs_nik',
@@ -227,10 +262,17 @@ class MahasiswaController extends Controller
                         'mhs_kps',
                         'mhs_jenis_tinggal',
                         'mhs_transportasi',
-                        'mhs_kps_no'
+                        'mhs_kps_no',
                     ]);
+                    if (empty(trim((string) ($data['mhs_kps_no'] ?? '')))) {
+                        $data['mhs_kps_no'] = '-';
+                    }
                     break;
                 case '3':
+                    $requiredLabels = [
+                        'mhs_ayah_nama' => 'Nama Ayah',
+                        'mhs_ibu_nama' => 'Nama Ibu',
+                    ];
                     $data = $request->only([
                         'mhs_ayah_nik',
                         'mhs_ayah_nama',
@@ -263,13 +305,41 @@ class MahasiswaController extends Controller
                     ]);
                     $mhs = Mahasiswa::find($request->mhs_id);
                     $mhs->_updateSemesterData();
+                    AuditLogHelper::log(
+                        'DATA_MAHASISWA',
+                        'EDIT_MAHASISWA',
+                        "Mahasiswa: {$mhs->mhs_nim} - {$mhs->mhs_nama}",
+                        "Memperbarui data utama mahasiswa ({$mhs->mhs_nim} - {$mhs->mhs_nama})."
+                    );
                     return response()->json([
                         'status' => true,
                         'msg' => 'Perubahan tersimpan',
                     ]);
                     break;
             }
+            $missingSubmit = [];
+            foreach ($requiredLabels as $col => $lbl) {
+                if (Mahasiswa::isEmptyRequiredValue($request->input($col), $col)) {
+                    $missingSubmit[] = $lbl;
+                }
+            }
+            if (!empty($missingSubmit)) {
+                return redirect()
+                    ->back()
+                    ->withInput()
+                    ->with('warning', 'Mohon lengkapi kolom wajib bertanda bintang (*) yang tidak boleh dikosongkan: ' . implode(', ', $missingSubmit) . '.');
+            }
+
             Mahasiswa::where('mhs_id', $id_mhs)->update($data);
+            $mhsUpdated = Mahasiswa::find($id_mhs);
+            if ($mhsUpdated) {
+                AuditLogHelper::log(
+                    'DATA_MAHASISWA',
+                    'UPDATE_BIODATA_MHS',
+                    "Mahasiswa: {$mhsUpdated->mhs_nim} - {$mhsUpdated->mhs_nama}",
+                    "Memperbarui biodata mahasiswa (Tab/Bagian {$request->update_tipe})."
+                );
+            }
             return redirect()
                 ->back()
                 ->with('success', 'Perubahan tersimpan');
@@ -301,7 +371,16 @@ class MahasiswaController extends Controller
     public function delete(Request $request)
     {
         try {
+            $mhsDel = Mahasiswa::find($request->id);
             Mahasiswa::where('mhs_id', $request->id)->delete();
+            if ($mhsDel) {
+                AuditLogHelper::log(
+                    'DATA_MAHASISWA',
+                    'HAPUS_MAHASISWA',
+                    "Mahasiswa: {$mhsDel->mhs_nim} - {$mhsDel->mhs_nama}",
+                    "Menghapus data mahasiswa ({$mhsDel->mhs_nim} - {$mhsDel->mhs_nama})."
+                );
+            }
             return response()->json([
                 'status' => true,
                 'msg' => 'Mahasiswa berhasil dihapus',
@@ -320,6 +399,12 @@ class MahasiswaController extends Controller
             $mhs = Mahasiswa::where('mhs_id', $request->id)->first();
             $mhs->password = Hash::make($mhs->mhs_nim . '+Mahasisw@');
             $mhs->save();
+            AuditLogHelper::log(
+                'KEAMANAN_AKUN',
+                'RESET_PASSWORD_MHS',
+                "Mahasiswa: {$mhs->mhs_nim} - {$mhs->mhs_nama}",
+                "Mereset password akun mahasiswa {$mhs->mhs_nim} ({$mhs->mhs_nama}) ke password default."
+            );
             return response()->json([
                 'status' => true,
                 'msg' => 'Password Mahasiswa berhasil direset menjadi : ' . $mhs->mhs_nim . '+Mahasisw@',
@@ -337,23 +422,59 @@ class MahasiswaController extends Controller
         if ($request->pass_b != $request->pass_b2) {
             return response()->json([
                 'status' => false,
-                'msg' => 'Password baru tidak cocok',
+                'msg' => 'Konfirmasi password baru tidak cocok.',
             ]);
         }
+
         $user = Mahasiswa::find(Auth::id());
-        if (Hash::check($request->pass_l, $user->password)) {
-            $user->password = Hash::make($request->pass_b);
-            $user->save();
-            return response()->json([
-                'status' => true,
-                'msg' => 'Password berhasil diubah',
-            ]);
-        } else {
+        if (!Hash::check($request->pass_l, $user->password)) {
             return response()->json([
                 'status' => false,
-                'msg' => 'Password lama anda salah',
+                'msg' => 'Password lama Anda salah.',
             ]);
         }
+
+        if ($request->pass_b === $request->pass_l || Hash::check($request->pass_b, $user->password)) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Password baru tidak boleh sama dengan password lama.',
+            ]);
+        }
+
+        if (PasswordPolicy::isDefaultPassword((string) $request->pass_b, $user)) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Password baru tidak boleh menggunakan password default.',
+            ]);
+        }
+
+        $validation = PasswordPolicy::validate((string) $request->pass_b, $user);
+        if (!$validation['valid']) {
+            return response()->json([
+                'status' => false,
+                'msg' => implode("\n• ", array_merge(['Password belum memenuhi ketentuan:'], $validation['errors'])),
+                'errors' => $validation['errors'],
+            ]);
+        }
+
+        $wasForced = (bool) session('force_change_password', false);
+        $user->password = Hash::make($request->pass_b);
+        $user->save();
+
+        session()->put('force_change_password', false);
+
+        AuditLogHelper::log(
+            'KEAMANAN_AKUN',
+            'UBAH_PASSWORD_MHS',
+            "Mahasiswa: {$user->mhs_nim} - {$user->mhs_nama}",
+            "Mahasiswa memperbarui password akunnya."
+        );
+
+        return response()->json([
+            'status' => true,
+            'msg' => 'Password berhasil diperbarui sesuai standar keamanan.',
+            'redirect' => $wasForced ? route('student') : null,
+        ]);
     }
 
     public function setFoto(Request $request)
@@ -417,9 +538,28 @@ class MahasiswaController extends Controller
 
     public function KunciBiodata(Request $request)
     {
-        Mahasiswa::where('mhs_id', $request->mhs_id)->update([
+        $guard = Auth::getDefaultDriver();
+        $id_mhs = $guard == 'student' ? Auth::id() : $request->mhs_id;
+        $mhsTarget = Mahasiswa::find($id_mhs);
+        if ($mhsTarget) {
+            $missing = $mhsTarget->getMissingRequiredFieldsFlat();
+            if (!empty($missing)) {
+                return redirect()
+                    ->back()
+                    ->with('warning', 'Biodata belum dapat dikunci! Masih terdapat kolom wajib bertanda bintang (*) yang belum diisi: ' . implode(', ', $missing) . '.');
+            }
+        }
+        Mahasiswa::where('mhs_id', $id_mhs)->update([
             'mhs_kunci_data' => 1,
         ]);
+        if ($mhsTarget) {
+            AuditLogHelper::log(
+                'DATA_MAHASISWA',
+                'KUNCI_BIODATA',
+                "Mahasiswa: {$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama}",
+                "Mengunci biodata mahasiswa ({$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama})."
+            );
+        }
         return redirect()
             ->back()
             ->with('success', 'Data terkunci');
@@ -427,9 +567,18 @@ class MahasiswaController extends Controller
 
     public function bukaBiodata(Request $request)
     {
+        $mhsTarget = Mahasiswa::find($request->mhs_id);
         Mahasiswa::where('mhs_id', $request->mhs_id)->update([
             'mhs_kunci_data' => 0,
         ]);
+        if ($mhsTarget) {
+            AuditLogHelper::log(
+                'DATA_MAHASISWA',
+                'BUKA_KUNCI_BIODATA',
+                "Mahasiswa: {$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama}",
+                "Membuka kunci biodata mahasiswa ({$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama})."
+            );
+        }
         return response()->json([
             'status' => true,
             'msg' => 'Kunci dibuka',

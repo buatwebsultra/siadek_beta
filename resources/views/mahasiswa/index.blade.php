@@ -48,15 +48,95 @@
                 </div>
             </div>
 
-            @if ($mhs->mhs_kunci_data == 0)
+            @php
+                $missingBiodataByTab = $mhs->getMissingRequiredFieldsByTab();
+                $missingBiodataFlat = $mhs->getMissingRequiredFieldsFlat();
+            @endphp
+            @if (!empty($missingBiodataFlat))
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="alert alert-danger icons-alert m-b-15" style="border-left: 5px solid #eb3422;">
+                            <p class="m-b-5">
+                                <strong><i class="icofont icofont-warning-alt"></i> Perhatian! Data Diri Wajib Bertanda Bintang (*) Belum Lengkap ({{ count($missingBiodataFlat) }} Kolom)</strong>
+                            </p>
+                            <ul class="m-b-10 pl-3" style="font-size: 9.5pt;">
+                                @foreach ($missingBiodataByTab as $tabTitle => $tabFields)
+                                    <li><strong>Tab {{ $tabTitle }}:</strong> {{ implode(', ', $tabFields) }}</li>
+                                @endforeach
+                            </ul>
+                            <a href="{{ route('student.data-diri') }}" class="btn btn-sm btn-danger btn-square">
+                                <i class="icofont icofont-ui-user"></i> Lengkapi Biodata Sekarang
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            @elseif ($mhs->mhs_kunci_data == 0)
                 <div class="row">
                     <div class="col-md-12">
                         <div class="alert alert-warning icons-alert">
-                            <p><strong>Perhatian!</strong> <span>Biodata anda belum dikunci : <a
+                            <p><strong>Perhatian!</strong> <span>Seluruh kolom wajib (*) sudah terisi, namun biodata Anda belum dikunci : <a
                                         href="{{ route('student.data-diri') }}"
                                         class="btn btn-sm btn-out btn-warning btn-square"><i
-                                            class="icofont icofont-ui-user"></i> Isi Biodata</a></span></p>
+                                            class="icofont icofont-ui-lock"></i> Periksa &amp; Kunci Biodata</a></span></p>
                         </div>
+                    </div>
+                </div>
+            @endif
+
+            @if (isset($ta) && $ta && $ta->ta_status == 1 && isset($cekUkt) && $cekUkt && $cekUkt->byr_status == 1)
+                <div class="row">
+                    <div class="col-md-12">
+                        @if (($totSks ?? 0) <= 0)
+                            <div class="alert alert-success icons-alert m-b-15" style="border-left: 5px solid #2ed8b6;">
+                                <p class="m-b-5">
+                                    <strong><i class="icofont icofont-verification-check"></i> Pembayaran SPP/UKT Tahun Ajaran {{ $ta->ta_kode }} Telah Divalidasi!</strong>
+                                </p>
+                                <p class="m-b-10">
+                                    Anda sudah dapat melakukan pengisian <strong>Kartu Rencana Studi (KRS)</strong> untuk Tahun Ajaran {{ $ta->ta_kode }} (Batas maksimal: <strong>{{ $maxSks ?? 24 }} SKS</strong>).
+                                </p>
+                                @if (!empty($missingBiodataFlat))
+                                    <a href="{{ route('student.data-diri') }}" class="btn btn-sm btn-warning btn-square">
+                                        <i class="icofont icofont-ui-user"></i> Lengkapi Biodata (*) Dulu Lalu Isi KRS
+                                    </a>
+                                @else
+                                    <a href="{{ route('student.krs') }}" class="btn btn-sm btn-success btn-square">
+                                        <i class="icofont icofont-hat-alt"></i> Isi KRS Sekarang
+                                    </a>
+                                @endif
+                            </div>
+                        @else
+                            <div class="alert alert-info icons-alert m-b-15" style="border-left: 5px solid #4099ff;">
+                                <p class="m-b-0">
+                                    <strong><i class="icofont icofont-hat-alt"></i> Status KRS TA {{ $ta->ta_kode }}:</strong>
+                                    <span>Pembayaran UKT Valid &bull; Anda telah mengambil <strong>{{ $totSks }} / {{ $maxSks ?? 24 }} SKS</strong>.</span>
+                                    <a href="{{ route('student.krs') }}" class="btn btn-sm btn-primary btn-square ml-2 py-0 px-2">Lihat KRS</a>
+                                </p>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            @php
+                $ditolakUkts = $ukts->where('byr_status', 2);
+            @endphp
+            @if ($ditolakUkts->count() > 0)
+                <div class="row">
+                    <div class="col-md-12">
+                        @foreach ($ditolakUkts as $dUkt)
+                            <div class="alert alert-danger icons-alert m-b-15" style="border-left: 5px solid #eb3422;">
+                                <p class="m-b-5">
+                                    <strong><i class="icofont icofont-warning-alt"></i> Bukti Pembayaran UKT Semester {{ $dUkt->byr_semester }} (TA {{ $dUkt->byr_ta }}) Ditolak!</strong>
+                                </p>
+                                <p class="m-b-10">
+                                    <strong>Catatan Verifikator:</strong>
+                                    <span>{{ (!empty($dUkt->byr_ket) && $dUkt->byr_ket !== '-') ? $dUkt->byr_ket : 'Bukti pembayaran tidak valid. Silakan periksa kembali dan unggah ulang bukti yang benar.' }}</span>
+                                </p>
+                                <a href="{{ route('student.ukt') }}" class="btn btn-sm btn-danger btn-square">
+                                    <i class="icofont icofont-upload-alt"></i> Unggah Ulang Bukti UKT
+                                </a>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             @endif
@@ -105,16 +185,18 @@
                                                 <div class="col-sm-12 ">
                                                     <p class="m-b-10 f-w-600">Jurusan/Prodi</p>
                                                     <h6 class="text-muted f-w-400"><a href="#"
-                                                            class="">{{ $mhs->jurusan->jur_nama }}
-                                                            ({{ $mhs->jurusan->jur_jenjang }})</a></h6>
+                                                            class="">{{ $mhs->jurusan ? ($mhs->jurusan->jur_nama . ' (' . $mhs->jurusan->jur_jenjang . ')') : 'Belum Ditetapkan' }}</a></h6>
                                                 </div>
                                                 <div class="col-sm-12 ">
                                                     <hr>
                                                     <p class="m-b-10 f-w-600">Pembimbing Akademik</p>
-                                                    <h6 class="text-muted f-w-400"><a href="#"
-                                                            class="">{{ $mhs->pembimbing->ds_nama }},
-                                                            {{ $mhs->pembimbing->ds_gelar }}</a></h6>
-                                                    <p>({{ $mhs->pembimbing->ds_nip }})</p>
+                                                    @if ($mhs->pembimbing)
+                                                        <h6 class="text-muted f-w-400"><a href="#"
+                                                                class="">{{ $mhs->pembimbing->ds_nama }}{{ $mhs->pembimbing->ds_gelar ? ', ' . $mhs->pembimbing->ds_gelar : '' }}</a></h6>
+                                                        <p>({{ $mhs->pembimbing->ds_nip }})</p>
+                                                    @else
+                                                        <h6 class="text-muted f-w-400">Belum Ditetapkan</h6>
+                                                    @endif
                                                 </div>
                                             </div>
 
@@ -190,6 +272,77 @@
                             </div>
                         </div>
 
+                        @if (!empty($skripsi))
+                            <div class="col-md-12">
+                                <div class="card border-left-1">
+                                    <div class="card-header bg-light">
+                                        <h5><i class="icofont icofont-graduate-alt text-primary"></i> Status &amp; Nilai {{ $taConfig['jenis_nama'] }}</h5>
+                                        <div class="f-right">{!! $skripsi->getStatusBadgeHtml() !!}</div>
+                                    </div>
+                                    <div class="card-block">
+                                        <table class="table table-sm table-bordered m-b-10" style="font-size: 9.5pt;">
+                                            <tbody>
+                                                <tr>
+                                                    <th width="130" class="bg-light">Judul</th>
+                                                    <td style="white-space: normal;"><strong>{{ $skripsi->skripsi_judul }}</strong></td>
+                                                </tr>
+                                                <tr>
+                                                    <th class="bg-light">{{ $taConfig['label_pembimbing1'] }}</th>
+                                                    <td>{{ $skripsi->pembimbing1 ? ($skripsi->pembimbing1->ds_nama . ($skripsi->pembimbing1->ds_gelar ? ', ' . $skripsi->pembimbing1->ds_gelar : '')) : '-' }}</td>
+                                                </tr>
+                                                @if ($taConfig['punya_pembimbing2'])
+                                                    <tr>
+                                                        <th class="bg-light">Pembimbing II</th>
+                                                        <td>{{ $skripsi->pembimbing2 ? ($skripsi->pembimbing2->ds_nama . ($skripsi->pembimbing2->ds_gelar ? ', ' . $skripsi->pembimbing2->ds_gelar : '')) : '-' }}</td>
+                                                    </tr>
+                                                @endif
+                                                <tr>
+                                                    <th class="bg-light">Tim Penguji</th>
+                                                    <td>
+                                                        1. {{ $skripsi->penguji1 ? ($skripsi->penguji1->ds_nama . ($skripsi->penguji1->ds_gelar ? ', ' . $skripsi->penguji1->ds_gelar : '')) : '-' }}<br>
+                                                        2. {{ $skripsi->penguji2 ? ($skripsi->penguji2->ds_nama . ($skripsi->penguji2->ds_gelar ? ', ' . $skripsi->penguji2->ds_gelar : '')) : '-' }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <th class="bg-light">Nilai Akhir</th>
+                                                    <td>
+                                                        @if ($skripsi->skripsi_nilai_akhir !== null)
+                                                            <span class="badge badge-success" style="font-size: 10pt;">{{ $skripsi->skripsi_nilai_akhir }} (Grade: {{ $skripsi->skripsi_grade }})</span>
+                                                        @else
+                                                            <span class="text-muted">Belum dinilai</span>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        @php
+                                            $mhsDocs = \App\Helpers\SkripsiHelper::getDocumentAvailability($skripsi);
+                                        @endphp
+                                        <div class="m-b-10">
+                                            @if ($mhsDocs['sk_pembimbing']['enabled'])
+                                                <a href="{{ route('print.skripsi.sk', $skripsi->skripsi_id) }}" target="_blank" class="btn btn-mini btn-success m-b-5"><i class="icofont icofont-file-pdf"></i> SK Pembimbing</a>
+                                            @endif
+                                            @if ($mhsDocs['sk_penguji']['enabled'])
+                                                <a href="{{ route('print.skripsi.sk-penguji', $skripsi->skripsi_id) }}" target="_blank" class="btn btn-mini btn-info m-b-5"><i class="icofont icofont-file-pdf"></i> SK Penguji</a>
+                                            @endif
+                                            @if ($mhsDocs['persetujuan']['enabled'])
+                                                <a href="{{ route('print.skripsi.persetujuan', $skripsi->skripsi_id) }}" target="_blank" class="btn btn-mini btn-primary m-b-5"><i class="icofont icofont-checked"></i> Persetujuan</a>
+                                            @endif
+                                            @if ($mhsDocs['nilai']['enabled'])
+                                                <a href="{{ route('print.skripsi.nilai', $skripsi->skripsi_id) }}" target="_blank" class="btn btn-mini btn-warning m-b-5"><i class="icofont icofont-star"></i> Format Nilai</a>
+                                            @endif
+                                            @if ($mhsDocs['berita_acara']['enabled'])
+                                                <a href="{{ route('print.skripsi.berita-acara', $skripsi->skripsi_id) }}" target="_blank" class="btn btn-mini btn-inverse m-b-5"><i class="icofont icofont-law-document"></i> Berita Acara</a>
+                                            @endif
+                                        </div>
+                                        <a href="{{ route('student.skripsi') }}" class="btn btn-sm btn-primary btn-block">
+                                            <i class="icofont icofont-file-pdf"></i> Buka Menu &amp; Detail {{ $taConfig['jenis_singkat'] }}
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="col-md-12">
                             <div class="card">
                                 <div class="card-header bg-light">
@@ -212,7 +365,14 @@
                                                         <td scope="row">{{ $loop->iteration }}.</td>
                                                         <td>{{ $ukt->byr_ta }}</td>
                                                         <td class="text-center">{{ $ukt->byr_semester }}</td>
-                                                        <td class="text-center">{!! $ukt->getStatusHtml() !!}</td>
+                                                        <td class="text-center">
+                                                            {!! $ukt->getStatusHtml() !!}
+                                                            @if ($ukt->byr_status == 2 && !empty($ukt->byr_ket) && $ukt->byr_ket !== '-')
+                                                                <div class="m-t-5 text-danger" style="font-size: 8.5pt; white-space: normal;">
+                                                                    <strong>Catatan:</strong> {{ $ukt->byr_ket }}
+                                                                </div>
+                                                            @endif
+                                                        </td>
                                                     </tr>
                                                 @empty
                                                     <tr>
