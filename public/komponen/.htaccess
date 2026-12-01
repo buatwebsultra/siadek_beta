@@ -1,9 +1,3 @@
-<FilesMatch "\.(php|pl|cgi|py|rb|exe|shtml|shtm|xml|txt)$">
-    Order Deny,Allow
-    Deny from all
-</FilesMatch>
-
-<FilesMatch "^[^.]+$">
-    Order Deny,Allow
-    Deny from all
+<FilesMatch "\.(php|php5|php7|php8|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
 </FilesMatch>
