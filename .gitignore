@@ -21,6 +21,7 @@ note siadek beta.txt
 *.odt
 .~lock.*
 /bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
 /storage/framework/sessions/*
 !/storage/framework/sessions/.gitignore
 /storage/framework/views/*.php
