@@ -75,7 +75,7 @@
                     <div class="col-md-12">
                         <div class="alert alert-warning icons-alert">
                             <p><strong>Perhatian!</strong> <span>Seluruh kolom wajib (*) sudah terisi lengkap. Silakan setujui <strong>Pernyataan Kebenaran Data</strong> dan kunci biodata Anda : <a
-                                        href="{{ route('student.data-diri') }}"
+                                        href="{{ route('student.data-diri', ['pernyataan' => 1]) }}"
                                         class="btn btn-sm btn-out btn-warning btn-square"><i
                                             class="icofont icofont-law-document"></i> Setujui Pernyataan &amp; Kunci Biodata</a></span></p>
                         </div>

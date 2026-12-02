@@ -113,11 +113,11 @@
                                     <input type="hidden" name="mhs_id" value="{{ $mhs->mhs_id }}">
                                     <div class="form-check m-b-15">
                                         <label class="form-check-label pointer" style="font-size: 9.8pt; font-weight: 600; color: #333;">
-                                            <input type="checkbox" class="form-check-input" name="setuju_pernyataan" id="chk_setuju_pernyataan" value="1" onchange="toggleBtnKunciPernyataan()">
+                                            <input type="checkbox" class="form-check-input" name="setuju_pernyataan" id="chk_setuju_pernyataan" value="1" onchange="syncCheckboxPernyataan(this.checked)">
                                             Saya telah memeriksa kembali seluruh isian data di bawah serta menyetujui pernyataan kebenaran data di atas secara sadar.
                                         </label>
                                     </div>
-                                    <button type="button" id="btn_submit_pernyataan" onclick="initKunci()" class="btn btn-sm btn-success btn-square" disabled>
+                                    <button type="button" id="btn_submit_pernyataan" onclick="initKunci()" class="btn btn-sm btn-success btn-square">
                                         <i class="icofont icofont-ui-lock"></i> Setujui Pernyataan &amp; Kunci Biodata
                                     </button>
                                 </form>
@@ -697,7 +697,49 @@
         </div>
     </div>
 
-    @if (!($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student'))
+    @if ($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student')
+        <div class="modal fade" id="modal_pernyataan" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content" style="border-top: 4px solid #fe9365;">
+                    <div class="modal-header bg-light">
+                        <h5 class="modal-title text-dark">
+                            <i class="icofont icofont-law-document text-warning"></i> Pernyataan Kebenaran Data Mahasiswa
+                        </h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="alert_wajib_centang" class="alert alert-warning icons-alert m-b-15" style="border-left: 5px solid #fe9365;">
+                            <p class="m-b-0">
+                                <strong><i class="icofont icofont-warning-alt"></i> Perhatian!</strong>
+                                <span>Mohon baca pernyataan resmi di bawah ini dengan saksama dan <strong>wajib mencentang kotak persetujuan</strong> untuk mengunci biodata Anda.</span>
+                            </p>
+                        </div>
+
+                        <div class="p-15 m-b-15" style="background: #fffdf9; border: 1px solid #f5d8b8; border-radius: 6px; font-size: 10.2pt; line-height: 1.7; color: #111; text-align: justify;">
+                            &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                        </div>
+
+                        <div id="box_centang_modal" class="p-15" style="background: #eefaf7; border: 2px dashed #2ed8b6; border-radius: 6px; transition: all 0.2s;">
+                            <div class="form-check m-b-0">
+                                <label class="form-check-label pointer" style="font-size: 10pt; font-weight: 600; color: #1b4f44;">
+                                    <input type="checkbox" class="form-check-input" id="chk_modal_pernyataan" onchange="syncCheckboxPernyataan(this.checked)" style="transform: scale(1.25); margin-right: 8px;">
+                                    Saya telah memeriksa seluruh kebenaran data saya dan menyetujui pernyataan di atas.
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default waves-effect btn-round" data-dismiss="modal">Periksa Data Dulu</button>
+                        <button type="button" onclick="konfirmasiKunciDariModal()" class="btn btn-success waves-effect btn-round">
+                            <i class="icofont icofont-ui-lock"></i> Setujui &amp; Kunci Biodata
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @else
         <form id="form-kunci-data" method="POST" action="{{ route('student.kunci.data-diri') }}">
             @csrf
             <input type="hidden" name="mhs_id" value="{{ $mhs->mhs_id }}">
@@ -747,6 +789,12 @@
             $('#mhs_jenis_biaya').val("{{ $cleanInputVal($mhs->mhs_jenis_biaya) }}");
             toggleKpsNo();
             initKecamatan();
+
+            @if ($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student' && (request('pernyataan') == '1' || session('success')))
+                setTimeout(function() {
+                    $('#modal_pernyataan').modal('show');
+                }, 400);
+            @endif
         });
 
         function initKecamatan() {
@@ -776,9 +824,17 @@
             $('#modal_foto').modal('show');
         }
 
-        function toggleBtnKunciPernyataan() {
-            let checked = $('#chk_setuju_pernyataan').is(':checked');
-            $('#btn_submit_pernyataan').prop('disabled', !checked);
+        function syncCheckboxPernyataan(checked) {
+            $('#chk_setuju_pernyataan').prop('checked', checked);
+            $('#chk_modal_pernyataan').prop('checked', checked);
+            if (checked) {
+                $('#box_centang_modal').css({ 'border-color': '#2ed8b6', 'background': '#eefaf7' });
+                $('#alert_wajib_centang').removeClass('alert-danger').addClass('alert-success')
+                    .html('<p class="m-b-0"><strong><i class="icofont icofont-check-circled"></i> Terima kasih!</strong> <span>Kotak persetujuan telah dicentang. Silakan klik tombol <strong>Setujui &amp; Kunci Biodata</strong>.</span></p>');
+            } else {
+                $('#alert_wajib_centang').removeClass('alert-success').addClass('alert-warning')
+                    .html('<p class="m-b-0"><strong><i class="icofont icofont-warning-alt"></i> Perhatian!</strong> <span>Mohon baca pernyataan resmi di bawah ini dengan saksama dan <strong>wajib mencentang kotak persetujuan</strong> untuk mengunci biodata Anda.</span></p>');
+            }
         }
 
         function initKunci() {
@@ -787,9 +843,30 @@
                 return;
             }
             if ($('#chk_setuju_pernyataan').length && !$('#chk_setuju_pernyataan').is(':checked')) {
-                alertWarning("Silakan baca dan centang kotak persetujuan Pernyataan Kebenaran Data terlebih dahulu.");
+                $('#box_centang_modal').css({ 'border-color': '#eb3422', 'background': '#fff2f2' });
+                $('#alert_wajib_centang').removeClass('alert-warning alert-success').addClass('alert-danger')
+                    .html('<p class="m-b-0"><strong><i class="icofont icofont-exclamation-tringle"></i> Anda Belum Mencentang Kotak Persetujuan!</strong> <span>Silakan centang kotak persetujuan di bawah ini terlebih dahulu untuk mengunci biodata Anda.</span></p>');
+                $('#modal_pernyataan').modal('show');
                 return;
             }
+            tampilkanKonfirmasiAkhirKunci();
+        }
+
+        function konfirmasiKunciDariModal() {
+            if (!$('#chk_modal_pernyataan').is(':checked')) {
+                $('#box_centang_modal').css({ 'border-color': '#eb3422', 'background': '#fff2f2' });
+                $('#alert_wajib_centang').removeClass('alert-warning alert-success').addClass('alert-danger')
+                    .html('<p class="m-b-0"><strong><i class="icofont icofont-exclamation-tringle"></i> Kotak Persetujuan Wajib Dicentang!</strong> <span>Klik kotak centang pada bagian bawah pernyataan terlebih dahulu sebelum menekan tombol Setujui &amp; Kunci Biodata.</span></p>');
+                $('#chk_modal_pernyataan').focus();
+                return;
+            }
+            $('#modal_pernyataan').modal('hide');
+            setTimeout(function() {
+                tampilkanKonfirmasiAkhirKunci();
+            }, 250);
+        }
+
+        function tampilkanKonfirmasiAkhirKunci() {
             swal({
                     title: "Konfirmasi & Kunci Biodata?",
                     text: "Setelah disetujui dan dikunci, biodata Anda tidak dapat diubah kembali tanpa pembukaan kunci oleh Admin/Kaprodi.",
