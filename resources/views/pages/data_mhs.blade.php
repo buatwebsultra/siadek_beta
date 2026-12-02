@@ -106,7 +106,7 @@
                                     <i class="icofont icofont-law-document"></i> Pernyataan Kebenaran Data Mahasiswa (Seluruh Kolom Wajib * Telah Lengkap)
                                 </h6>
                                 <div class="p-15 m-b-15" style="background: #ffffff; border: 1px solid #d9f2ec; border-radius: 6px; font-size: 10pt; line-height: 1.65; color: #222; text-align: justify;">
-                                    &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                                    Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.
                                 </div>
                                 <form id="form-kunci-data" method="POST" action="{{ route('student.kunci.data-diri') }}">
                                     @csrf
@@ -135,7 +135,7 @@
                                     @endif
                                 </h6>
                                 <div class="p-10" style="background: #ffffff; border: 1px solid #dcebff; border-radius: 5px; font-size: 9.5pt; line-height: 1.55; color: #333; text-align: justify; font-style: italic;">
-                                    &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                                    Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.
                                 </div>
                             </div>
                         </div>
@@ -718,7 +718,7 @@
                         </div>
 
                         <div class="p-15 m-b-15" style="background: #fffdf9; border: 1px solid #f5d8b8; border-radius: 6px; font-size: 10.2pt; line-height: 1.7; color: #111; text-align: justify;">
-                            &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                            Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.
                         </div>
 
                         <div id="box_centang_modal" class="p-15" style="background: #eefaf7; border: 2px dashed #2ed8b6; border-radius: 6px; transition: all 0.2s;">
