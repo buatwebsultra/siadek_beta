@@ -65,6 +65,15 @@ class AuthController extends Controller
                     }
 
                     session()->put('force_change_password', false);
+
+                    if ((int) $cekMhs->mhs_kunci_data === 0) {
+                        if ($cekMhs->isBiodataComplete()) {
+                            return redirect()->route('student.data-diri', ['pernyataan' => 1]);
+                        }
+                        return redirect()
+                            ->route('student.data-diri')
+                            ->with('warning', 'Mohon lengkapi kolom Data Diri bertanda bintang (*) yang belum terisi: ' . implode(', ', $cekMhs->getMissingRequiredFieldsFlat()) . '.');
+                    }
                     return redirect()->intended('/student');
                 }
             } else {

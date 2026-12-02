@@ -790,7 +790,7 @@
             toggleKpsNo();
             initKecamatan();
 
-            @if ($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student' && (request('pernyataan') == '1' || session('success')))
+            @if ($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student')
                 setTimeout(function() {
                     $('#modal_pernyataan').modal('show');
                 }, 400);

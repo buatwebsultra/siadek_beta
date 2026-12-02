@@ -398,7 +398,33 @@
 @section('script')
     <script type="text/javascript">
         $('#mn1').addClass('active');
-        //   $('#mn2').addClass('active pcoded-trigger');
-        //   $('#mn2-1').addClass('active');
+
+        @if ($mhs->mhs_kunci_data == 0 && !session('force_change_password'))
+            $(document).ready(function() {
+                setTimeout(function() {
+                    @if (!empty($missingBiodataFlat))
+                        swal({
+                            title: "Lengkapi Data Diri Anda",
+                            text: "Masih ada {{ count($missingBiodataFlat) }} kolom wajib bertanda bintang (*) yang belum diisi:\n• " + @json(implode("\n• ", $missingBiodataFlat)),
+                            type: "warning",
+                            confirmButtonText: "Lengkapi Sekarang",
+                            closeOnConfirm: false
+                        }, function() {
+                            window.location.href = "{{ route('student.data-diri') }}";
+                        });
+                    @else
+                        swal({
+                            title: "Pernyataan Kebenaran Data",
+                            text: "Seluruh kolom wajib telah terisi. Anda wajib membaca, mencentang persetujuan Pernyataan Kebenaran Data, lalu mengunci biodata.",
+                            type: "info",
+                            confirmButtonText: "Baca & Setujui Pernyataan",
+                            closeOnConfirm: false
+                        }, function() {
+                            window.location.href = "{{ route('student.data-diri', ['pernyataan' => 1]) }}";
+                        });
+                    @endif
+                }, 500);
+            });
+        @endif
     </script>
 @endsection
