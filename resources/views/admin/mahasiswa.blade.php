@@ -379,11 +379,6 @@
 
         $(document).ready(function() {
             // hideSidebar();
-            @if ($guard == 'admin' && request('jur_id'))
-                if ($('#jur_pilih').length) {
-                    $('#jur_pilih').val('{{ request("jur_id") }}').trigger('change.select2');
-                }
-            @endif
             $('#mhs_jur_id').select2({
                 dropdownParent: $("#modal_add")
             });
@@ -394,7 +389,11 @@
 
         function initTable() {
             let kelengkapanVal = $('#filter_kelengkapan').val() || 'all';
+            if ($.fn.DataTable.isDataTable('#tbl1')) {
+                $('#tbl1').DataTable().destroy();
+            }
             $('#tbl1').DataTable({
+                destroy: true,
                 ordering: true,
                 responsive: false,
                 processing: true,
@@ -415,12 +414,14 @@
                     },
                     {
                         data: 'jurusan.jur_nama',
-                        name: 'jurusan.jur_nama'
+                        name: 'jurusan.jur_nama',
+                        defaultContent: '-'
                     },
                     {
                         data: 'jurusan.jur_jenjang',
                         name: 'jurusan.jur_jenjang',
-                        className: 'text-center'
+                        className: 'text-center',
+                        defaultContent: '-'
                     },
                     {
                         data: 'mhs_angkatan',
@@ -569,14 +570,12 @@
             }
         }
 
-        async function initPilihJurusan(ob) {
+        function initPilihJurusan(ob) {
             localJurusanID = $(ob).val();
-            await $('#tbl1').DataTable().destroy();
             initTable();
         }
 
-        async function ubahFilterKelengkapan() {
-            await $('#tbl1').DataTable().destroy();
+        function ubahFilterKelengkapan() {
             initTable();
         }
 
