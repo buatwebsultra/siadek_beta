@@ -92,10 +92,52 @@
                                 @endforeach
                             </ul>
                             @if ($guard == 'student')
-                                <small>Silakan lengkapi seluruh kolom bertanda bintang (<strong>*</strong>) pada masing-masing tab lalu klik <strong>Simpan</strong> sebelum mengunci biodata.</small>
+                                <small>Silakan lengkapi seluruh kolom bertanda bintang (<strong>*</strong>) pada masing-masing tab lalu klik <strong>Simpan</strong> sebelum menyetujui pernyataan dan mengunci biodata.</small>
                             @else
                                 <small>Mahasiswa <strong>{{ $mhs->mhs_nama }} ({{ $mhs->mhs_nim }})</strong> masih memiliki kolom wajib bertanda bintang (<strong>*</strong>) yang belum dilengkapi.</small>
                             @endif
+                        </div>
+                    </div>
+                @elseif ($mhs->mhs_kunci_data == 0 && $guard == 'student')
+                    <div class="col-md-12">
+                        <div class="card m-b-20" style="border: 1px solid #2ed8b6; border-left: 5px solid #2ed8b6; background-color: #f7fffd;">
+                            <div class="card-block p-20">
+                                <h6 class="f-w-600 text-success m-b-10">
+                                    <i class="icofont icofont-law-document"></i> Pernyataan Kebenaran Data Mahasiswa (Seluruh Kolom Wajib * Telah Lengkap)
+                                </h6>
+                                <div class="p-15 m-b-15" style="background: #ffffff; border: 1px solid #d9f2ec; border-radius: 6px; font-size: 10pt; line-height: 1.65; color: #222; text-align: justify;">
+                                    &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                                </div>
+                                <form id="form-kunci-data" method="POST" action="{{ route('student.kunci.data-diri') }}">
+                                    @csrf
+                                    <input type="hidden" name="mhs_id" value="{{ $mhs->mhs_id }}">
+                                    <div class="form-check m-b-15">
+                                        <label class="form-check-label pointer" style="font-size: 9.8pt; font-weight: 600; color: #333;">
+                                            <input type="checkbox" class="form-check-input" name="setuju_pernyataan" id="chk_setuju_pernyataan" value="1" onchange="toggleBtnKunciPernyataan()">
+                                            Saya telah memeriksa kembali seluruh isian data di bawah serta menyetujui pernyataan kebenaran data di atas secara sadar.
+                                        </label>
+                                    </div>
+                                    <button type="button" id="btn_submit_pernyataan" onclick="initKunci()" class="btn btn-sm btn-success btn-square" disabled>
+                                        <i class="icofont icofont-ui-lock"></i> Setujui Pernyataan &amp; Kunci Biodata
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @elseif ($mhs->mhs_kunci_data == 1)
+                    <div class="col-md-12">
+                        <div class="card m-b-20" style="border: 1px solid #4099ff; border-left: 5px solid #4099ff; background-color: #f5faff;">
+                            <div class="card-block p-15">
+                                <h6 class="f-w-600 text-primary m-b-10">
+                                    <i class="icofont icofont-verification-check"></i> Pernyataan Kebenaran Data Telah Disetujui &amp; Biodata Terkunci
+                                    @if (!empty($mhs->mhs_pernyataan_at))
+                                        <small class="text-muted ml-2">({{ date('d-m-Y H:i', strtotime($mhs->mhs_pernyataan_at)) }} WITA)</small>
+                                    @endif
+                                </h6>
+                                <div class="p-10" style="background: #ffffff; border: 1px solid #dcebff; border-radius: 5px; font-size: 9.5pt; line-height: 1.55; color: #333; text-align: justify; font-style: italic;">
+                                    &ldquo;Saya menyatakan dengan sesungguhnya bahwa seluruh data pribadi, data orang tua/wali, serta dokumen pendukung yang saya isikan pada SIADEK adalah benar, sah, dan sesuai dengan dokumen resmi (KTP, KK, dan Ijazah). Apabila di kemudian hari ditemukan kesalahan penulisan atau ketidakbenaran data yang berdampak pada pelaporan PDDikti maupun penerbitan ijazah, saya bersedia menanggung segala risiko dan konsekuensi akademik yang timbul.&rdquo;
+                                </div>
+                            </div>
                         </div>
                     </div>
                 @else
@@ -103,19 +145,8 @@
                         <div class="alert alert-success icons-alert m-b-15" style="border-left: 5px solid #2ed8b6;">
                             <p class="m-b-0">
                                 <strong><i class="icofont icofont-check-circled"></i> Data Wajib Lengkap!</strong>
-                                <span>Seluruh kolom wajib bertanda bintang (*) pada Data Mahasiswa, Alamat, dan Orang Tua telah terisi lengkap.</span>
+                                <span>Seluruh kolom wajib bertanda bintang (*) telah terisi lengkap (mahasiswa belum menyetujui pernyataan &amp; mengunci biodata).</span>
                             </p>
-                        </div>
-                    </div>
-                @endif
-
-                @if ($mhs->mhs_kunci_data == 0 && $guard == 'student')
-                    <div class="col-md-12">
-                        <div class="alert alert-warning icons-alert">
-                            <p><strong>Perhatian!</strong> <span>Isi data anda dengan baik dan benar lalu kunci : <button
-                                        type="button" onclick="initKunci()"
-                                        class="btn btn-sm btn-out btn-warning btn-square"><i
-                                            class="icofont icofont-ui-lock"></i> Kunci</button></span></p>
                         </div>
                     </div>
                 @endif
@@ -666,10 +697,13 @@
         </div>
     </div>
 
-    <form id="form-kunci-data" method="POST" action="{{ route('student.kunci.data-diri') }}">
-        @csrf
-        <input type="hidden" name="mhs_id" value="{{ $mhs->mhs_id }}">
-    </form>
+    @if (!($isBiodataComplete && $mhs->mhs_kunci_data == 0 && $guard == 'student'))
+        <form id="form-kunci-data" method="POST" action="{{ route('student.kunci.data-diri') }}">
+            @csrf
+            <input type="hidden" name="mhs_id" value="{{ $mhs->mhs_id }}">
+            <input type="hidden" name="setuju_pernyataan" value="1">
+        </form>
+    @endif
 @endsection
 @include('_lib.select2')
 @section('script')
@@ -742,19 +776,28 @@
             $('#modal_foto').modal('show');
         }
 
+        function toggleBtnKunciPernyataan() {
+            let checked = $('#chk_setuju_pernyataan').is(':checked');
+            $('#btn_submit_pernyataan').prop('disabled', !checked);
+        }
+
         function initKunci() {
             if (!isBiodataComplete) {
                 alertWarning("Biodata belum dapat dikunci! Mohon lengkapi terlebih dahulu kolom bertanda bintang (*) berikut:\n• " + missingFlatList.join("\n• "));
                 return;
             }
+            if ($('#chk_setuju_pernyataan').length && !$('#chk_setuju_pernyataan').is(':checked')) {
+                alertWarning("Silakan baca dan centang kotak persetujuan Pernyataan Kebenaran Data terlebih dahulu.");
+                return;
+            }
             swal({
-                    title: "Kunci Data ?",
-                    text: "Setelah dikunci data anda tidak dapat diubah. Pastikan data anda sudah terisi dengan baik dan benar",
+                    title: "Konfirmasi & Kunci Biodata?",
+                    text: "Setelah disetujui dan dikunci, biodata Anda tidak dapat diubah kembali tanpa pembukaan kunci oleh Admin/Kaprodi.",
                     type: "warning",
                     showCancelButton: true,
-                    confirmButtonClass: "btn-danger",
-                    confirmButtonText: "Ya, Kunci",
-                    cancelButtonText: "Batal"
+                    confirmButtonClass: "btn-success",
+                    confirmButtonText: "Ya, Setujui & Kunci",
+                    cancelButtonText: "Periksa Lagi"
                 },
                 function(isConfirm) {
                     if (isConfirm) {
@@ -763,7 +806,7 @@
                 });
         }
 
-        $('form').on('submit', function(e) {
+        $('form:not(#form-kunci-data)').on('submit', function(e) {
             if (kunciData == 1) {
                 e.preventDefault();
                 alertError("Data sudah dikunci. Perubahan gagal.");
@@ -772,17 +815,17 @@
 
         @if ($guard == 'admin' || @$isKaprodi)
             let input1 = '<input type="hidden" name="id_mhs" id="" value="{{ $mhs->mhs_id }}">';
-            $('form').append(input1);
+            $('form:not(#form-kunci-data)').append(input1);
         @endif
 
         @if (@$isBiodata)
             let input2 = '<input type="hidden" name="isBiodata" id="" value="true">';
-            $('form').append(input2);
+            $('form:not(#form-kunci-data)').append(input2);
         @endif
 
         @if ($mhs->mhs_kunci_data == 1)
-            $('input').attr('readonly', 'readonly');
-            $('select').attr('readonly', 'readonly');
+            $('input:not([type="hidden"])').attr('readonly', 'readonly');
+            $('select').attr('readonly', 'readonly').prop('disabled', true);
             $('button[type="submit"]').hide();
         @endif
     </script>

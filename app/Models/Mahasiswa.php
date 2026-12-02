@@ -2,12 +2,29 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 
 class Mahasiswa extends Authenticatable
 {
     use Notifiable;
+
+    protected static bool $pernyataanColumnChecked = false;
+
+    public static function ensurePernyataanColumn(): void
+    {
+        if (self::$pernyataanColumnChecked) {
+            return;
+        }
+        if (Schema::hasTable('tb_mahasiswa') && !Schema::hasColumn('tb_mahasiswa', 'mhs_pernyataan_at')) {
+            Schema::table('tb_mahasiswa', function (Blueprint $table) {
+                $table->timestamp('mhs_pernyataan_at')->nullable()->after('mhs_kunci_data');
+            });
+        }
+        self::$pernyataanColumnChecked = true;
+    }
 
     protected $table = 'tb_mahasiswa';
     protected $primaryKey = 'mhs_id';

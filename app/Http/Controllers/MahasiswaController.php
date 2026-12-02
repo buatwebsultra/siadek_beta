@@ -538,6 +538,7 @@ class MahasiswaController extends Controller
 
     public function KunciBiodata(Request $request)
     {
+        Mahasiswa::ensurePernyataanColumn();
         $guard = Auth::getDefaultDriver();
         $id_mhs = $guard == 'student' ? Auth::id() : $request->mhs_id;
         $mhsTarget = Mahasiswa::find($id_mhs);
@@ -549,27 +550,35 @@ class MahasiswaController extends Controller
                     ->with('warning', 'Biodata belum dapat dikunci! Masih terdapat kolom wajib bertanda bintang (*) yang belum diisi: ' . implode(', ', $missing) . '.');
             }
         }
+        if ($guard == 'student' && (string) $request->setuju_pernyataan !== '1') {
+            return redirect()
+                ->back()
+                ->with('warning', 'Anda wajib mencentang persetujuan Pernyataan Kebenaran Data terlebih dahulu sebelum mengunci biodata.');
+        }
         Mahasiswa::where('mhs_id', $id_mhs)->update([
             'mhs_kunci_data' => 1,
+            'mhs_pernyataan_at' => now(),
         ]);
         if ($mhsTarget) {
             AuditLogHelper::log(
                 'DATA_MAHASISWA',
-                'KUNCI_BIODATA',
+                'SETUJU_PERNYATAAN_DAN_KUNCI_BIODATA',
                 "Mahasiswa: {$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama}",
-                "Mengunci biodata mahasiswa ({$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama})."
+                "Mahasiswa menyetujui pernyataan kebenaran data resmi (KTP, KK, Ijazah / PDDikti) dan mengunci biodata ({$mhsTarget->mhs_nim} - {$mhsTarget->mhs_nama})."
             );
         }
         return redirect()
             ->back()
-            ->with('success', 'Data terkunci');
+            ->with('success', 'Pernyataan kebenaran data telah disetujui dan biodata berhasil dikunci.');
     }
 
     public function bukaBiodata(Request $request)
     {
+        Mahasiswa::ensurePernyataanColumn();
         $mhsTarget = Mahasiswa::find($request->mhs_id);
         Mahasiswa::where('mhs_id', $request->mhs_id)->update([
             'mhs_kunci_data' => 0,
+            'mhs_pernyataan_at' => null,
         ]);
         if ($mhsTarget) {
             AuditLogHelper::log(
